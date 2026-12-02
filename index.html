@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Grafika Komputer — Progress Interior CCWS</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#ffffff}#view{width:100vw;height:100vh}canvas{display:block}#error{position:fixed;left:16px;bottom:16px;color:#a33;font:13px Arial,sans-serif;white-space:pre-wrap}#error:empty{display:none}
+</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script></head>
+<body><div id="view"></div><div id="error" role="alert"></div>
+<script>window.addEventListener('error',e=>{document.getElementById('error').textContent='Gagal memuat visualisasi. Periksa koneksi internet dan dukungan WebGL.'});</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+// scene dan background putih
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff);
+
+// kamera perspektif untuk melihat objek dari berbagai arah
+const camera = new THREE.PerspectiveCamera(44, innerWidth / innerHeight, 0.05, 160);
+
+// renderer untuk menampilkan scene ke canvas
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('view').appendChild(renderer.domElement);
+
+// kontrol kamera dengan mouse dari progress sebelumnya
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 0.5;
+controls.maxDistance = 80;
+controls.maxPolarAngle = Math.PI / 2 + 0.08;
+
+// pencahayaan dasar dan cahaya berarah untuk bayangan
+scene.add(new THREE.HemisphereLight(0xffffff, 0xc1b6a5, 2.0));
+const sun = new THREE.DirectionalLight(0xffffff, 2.3);
+sun.position.set(-10, 19, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -24;
+sun.shadow.camera.right = 24;
+sun.shadow.camera.top = 24;
+sun.shadow.camera.bottom = -24;
+sun.shadow.camera.near = 0.5;
+sun.shadow.camera.far = 65;
+sun.shadow.normalBias = 0.025;
+scene.add(sun);
+
+// group untuk menggabungkan seluruh objek interior
+const interior = new THREE.Group();
+scene.add(interior);
+
+// objek meja dan kursi dari progress awal
+function oldFurniture(){
+    const matte = (color, options = {}) => new THREE.MeshStandardMaterial({
+      color, roughness: 0.74, metalness: 0.04, ...options
+    });
+    const tableTop = matte(0xe9e8df, { roughness: 0.82 });
+    const tableTopAlt = matte(0xecebe3, { roughness: 0.82 });
+    const steel = matte(0x24272a, { metalness: 0.50, roughness: 0.49 });
+    const stemBlack = matte(0x383b40, { metalness: 0.43, roughness: 0.5 });
+    const wheels = matte(0x26272a, { roughness: 0.91 });
+
+    // fungsi untuk membuat mesh dari geometri dan material
+    function part(group, geometry, material, x, y, z, castShadow = true) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      return mesh;
+    }
+    function box(group, w, h, d, x, y, z, mat) {
+      return part(group, new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+    }
+    function cylinder(group, r1, r2, h, x, y, z, mat, segments = 12) {
+      return part(group, new THREE.CylinderGeometry(r1, r2, h, segments), mat, x, y, z);
+    }
+    // batang silinder yang menghubungkan dua titik
+    function barBetween(group, a, b, radius, mat) {
+      const direction = new THREE.Vector3().subVectors(b, a);
+      const mesh = part(group, new THREE.CylinderGeometry(radius, radius, direction.length(), 10),
+        mat, (a.x+b.x)/2, (a.y+b.y)/2, (a.z+b.z)/2);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+      return mesh;
+    }
+
+    // 3. meja panjang: empat permukaan membentuk susunan dua baris x dua kolom.
+    // ukuran mendekati proporsi di foto, tanpa mengklaim ukuran asli.
+    function makeTables() {
+      const group = new THREE.Group();
+      const halfW = 2.86, halfD = 1.11;
+      for (let row = 0; row < 2; row++) {
+        const z = (row - 0.5) * 1.13;
+        for (let col = 0; col < 2; col++) {
+          const x = (col - 0.5) * 2.88;
+          // permukaan meja dari balok tipis
+          box(group, halfW, 0.048, halfD, x, 0.765, z, (col + row) % 2 === 0 ? tableTop : tableTopAlt);
+        }
+        // rangka meja dari balok-balok hitam: leg, longitudinal rail, cross rail.
+        const innerZ1 = z - 0.48;
+        const innerZ2 = z + 0.48;
+        for (const legX of [-2.78, 0, 2.78]) {
+          for (const legZ of [innerZ1, innerZ2]) {
+            box(group, 0.042, 0.705, 0.042, legX, 0.3525, legZ, steel);
+          }
+          box(group, 0.042, 0.042, innerZ2 - innerZ1, legX, 0.685, z, steel);
+        }
+        for (const legZ of [innerZ1, innerZ2]) {
+          box(group, 5.60, 0.046, 0.042, 0, 0.685, legZ, steel);
+        }
+      }
+      return group;
+    }
+
+    // sudut tumpul/kurva sederhana agar kursi tidak terlihat seperti balok tegak.
+    // bentuk persegi dengan sudut melengkung untuk dudukan kursi
+    function roundRectShape(width, depth, radius) {
+      const shape = new THREE.Shape();
+      const x = -width / 2, y = -depth / 2;
+      shape.moveTo(x+radius, y);
+      shape.lineTo(x+width-radius, y);
+      shape.quadraticCurveTo(x+width, y, x+width, y+radius);
+      shape.lineTo(x+width, y+depth-radius);
+      shape.quadraticCurveTo(x+width, y+depth, x+width-radius, y+depth);
+      shape.lineTo(x+radius, y+depth);
+      shape.quadraticCurveTo(x, y+depth, x, y+depth-radius);
+      shape.lineTo(x, y+radius);
+      shape.quadraticCurveTo(x, y, x+radius, y);
+      return shape;
+    }
+    // objek kursi putar beroda
+    function makeChair(color, baseColor) {
+      const chair = new THREE.Group();
+      const shell = matte(color, { roughness: 0.66 });
+      const base = matte(baseColor, { metalness: 0.33, roughness: 0.53 });
+
+      // dudukan melengkung (shape -> extrudegeometry -> rotasi menjadi horizontal).
+      const seat = part(chair, new THREE.ExtrudeGeometry(roundRectShape(0.77, 0.70, 0.16), {
+        depth: 0.052, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.013, bevelSegments: 2,
+        curveSegments: 8
+      }), shell, 0, 0.47, -0.015);
+      seat.rotation.x = -Math.PI / 2;
+
+      // sandaran sedikit melebar di atas, seperti kursi putar pada foto.
+      const profile = new THREE.Shape();
+      profile.moveTo(-0.26, 0.56);
+      profile.bezierCurveTo(-0.35, 0.60, -0.42, 0.67, -0.40, 0.80);
+      profile.bezierCurveTo(-0.39, 0.93, -0.29, 1.00, -0.15, 1.015);
+      profile.lineTo(0.15, 1.015);
+      profile.bezierCurveTo(0.29, 1.00, 0.39, 0.93, 0.40, 0.80);
+      profile.bezierCurveTo(0.42, 0.67, 0.35, 0.60, 0.26, 0.56);
+      profile.closePath();
+      const back = part(chair, new THREE.ExtrudeGeometry(profile, {
+        depth: 0.054, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014,
+        bevelSegments: 2, curveSegments: 12
+      }), shell, 0, 0, 0.27);
+      back.rotation.x = 0.13;
+
+      // tiang tengah dan kaki putar bercabang lima.
+      cylinder(chair, 0.092, 0.10, 0.052, 0, 0.45, 0, stemBlack);
+      cylinder(chair, 0.037, 0.041, 0.32, 0, 0.29, 0, base);
+      cylinder(chair, 0.085, 0.078, 0.055, 0, 0.15, 0, base);
+      for (let i = 0; i < 5; i++) {
+        const a = 2 * Math.PI * i / 5 - Math.PI / 2;
+        const x = Math.cos(a) * 0.375;
+        const z = Math.sin(a) * 0.375;
+        barBetween(chair, new THREE.Vector3(0, 0.153, 0), new THREE.Vector3(x, 0.103, z), 0.026, base);
+        // satu roda kecil pada ujung tiap kaki.
+        const wheel = cylinder(chair, 0.058, 0.058, 0.061, x, 0.068, z, wheels, 14);
+        wheel.rotation.z = Math.PI / 2;
+      }
+      return chair;
+    }
+
+
+    return { makeTables, makeChair };
+}
+const previous = oldFurniture();
+// objek mockup kereta cepat dari progress awal
+function oldTrain(){
+    const model = new THREE.Group();
+
+
+    const mat = (color, roughness = 0.55, metalness = 0.08, extra = {}) =>
+      new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+
+    // material badan, kaca, rangka dan tangga kereta
+    const red = mat(0xd52c3f, 0.38, 0.08);
+    const redBand = mat(0xd91e37, 0.35, 0.06);
+    const charcoal = mat(0x373c41, 0.52, 0.12);
+    const darkGray = mat(0x44484d, 0.55, 0.12);
+    const white = mat(0xf2f3f0, 0.50, 0.04);
+    const baseGray = mat(0xc9cbc7, 0.62, 0.06);
+    const trimGray = mat(0x9ca2a5, 0.48, 0.18);
+    const frameBlack = mat(0x181b1f, 0.45, 0.2);
+    const glassDark = mat(0x11181c, 0.18, 0.25);
+    const glassTint = mat(0xaac6ce, 0.12, 0.08, { transparent: true, opacity: 0.18, depthWrite: false });
+    const floorStep = mat(0xd9d7d1, 0.9, 0.02);
+
+    function add(mesh, parent = model) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function box(w, h, d, x, y, z, material, parent = model) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z);
+      return add(mesh, parent);
+    }
+
+    function cyl(rt, rb, h, radial, x, y, z, material, parent = model) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, radial), material);
+      mesh.position.set(x, y, z);
+      return add(mesh, parent);
+    }
+
+    // bentuk panel kereta dengan sudut melengkung
+    function roundedRectShape(w, h, r) {
+      const x = -w / 2, y = -h / 2;
+      const s = new THREE.Shape();
+      s.moveTo(x + r, y);
+      s.lineTo(x + w - r, y);
+      s.quadraticCurveTo(x + w, y, x + w, y + r);
+      s.lineTo(x + w, y + h - r);
+      s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      s.lineTo(x + r, y + h);
+      s.quadraticCurveTo(x, y + h, x, y + h - r);
+      s.lineTo(x, y + r);
+      s.quadraticCurveTo(x, y, x + r, y);
+      s.closePath();
+      return s;
+    }
+
+    // panel kereta dibentuk dengan memberi ketebalan pada bentuk dua dimensi
+    function panel(w, h, r, depth, x, y, z, material, rx = 0, ry = 0, rz = 0, parent = model) {
+      const geo = new THREE.ExtrudeGeometry(roundedRectShape(w, h, r), {
+        depth,
+        curveSegments: 16,
+        bevelEnabled: false
+      });
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, ry, rz);
+      return add(mesh, parent);
+    }
+
+    // tekstur tulisan pada badan kereta
+    function planeSign(w, h, x, y, z, lines, background = null, parent = model, rx = 0, ry = 0, rz = 0) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      if (background) {
+        ctx.fillStyle = background;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      lines.forEach((line) => {
+        ctx.font = `${line.weight || 700} ${line.size || 60}px Arial, sans-serif`;
+        ctx.fillStyle = line.color || '#ffffff';
+        ctx.textAlign = line.align || 'center';
+        ctx.fillText(line.text, line.x ?? canvas.width / 2, line.y ?? canvas.height / 2);
+      });
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+      );
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, ry, rz);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // ukuran dasar badan mockup kereta
+    const W = 7.9;
+    const D = 4.7;
+    const leftX = -W / 2;
+    const rightX = W / 2;
+    const frontZ = D / 2;
+    const backZ = -D / 2;
+
+    // inti massa sederhana agar objek benar-benar 3d
+    // inti badan berada di atas kaki penyangga, bukan memenuhi ruang di bawah mockup
+    // inti tidak melewati sisi luar atau atap; batas atas semua sisi y = 5.09.
+    box(W - 0.14, 4.02, D - 0.14, 0, 3.07, 0, mat(0xe8e9e4, 0.96, 0));
+
+    // sisi depan kereta
+    const frontGroup = new THREE.Group();
+    frontGroup.position.z = frontZ + 0.02;
+    model.add(frontGroup);
+
+    // susunan warna badan depan kereta
+    panel(W, 1.10, 0.34, 0.04, 0, 0.44, 0, baseGray, 0, 0, 0, frontGroup);
+    panel(W, 1.54, 0.06, 0.04, 0, 1.48, 0.02, white, 0, 0, 0, frontGroup);
+    panel(W, 0.14, 0.04, 0.035, 0, 2.32, 0.03, redBand, 0, 0, 0, frontGroup);
+    panel(W, 1.28, 0.04, 0.04, 0, 3.03, 0.02, charcoal, 0, 0, 0, frontGroup);
+    panel(W, 1.48, 0.38, 0.04, 0, 4.35, 0.01, red, 0, 0, 0, frontGroup);
+
+    // jendela depan kiri dan tengah
+    panel(1.82, 0.98, 0.09, 0.035, -2.58, 3.05, 0.06, frameBlack, 0, 0, 0, frontGroup);
+    panel(1.67, 0.84, 0.05, 0.022, -2.58, 3.05, 0.09, glassDark, 0, 0, 0, frontGroup);
+    panel(1.90, 0.98, 0.09, 0.035, -0.23, 3.05, 0.06, frameBlack, 0, 0, 0, frontGroup);
+    panel(1.75, 0.84, 0.05, 0.022, -0.23, 3.05, 0.09, glassDark, 0, 0, 0, frontGroup);
+
+    // efek kilau kaca sederhana
+    panel(0.32, 0.76, 0.02, 0.004, -3.06, 3.03, 0.12, glassTint, 0, 0, -0.46, frontGroup);
+    panel(0.36, 0.78, 0.02, 0.004, -0.92, 3.02, 0.12, glassTint, 0, 0, -0.42, frontGroup);
+
+    // pintu depan kanan
+    panel(1.52, 2.48, 0.16, 0.03, 2.06, 2.85, 0.05, trimGray, 0, 0, 0, frontGroup);
+    panel(1.45, 2.38, 0.14, 0.03, 2.06, 2.85, 0.08, white, 0, 0, 0, frontGroup);
+    panel(0.64, 1.45, 0.03, 0.022, 2.18, 3.06, 0.11, frameBlack, 0, 0, 0, frontGroup);
+    panel(0.57, 1.34, 0.02, 0.015, 2.18, 3.06, 0.14, glassDark, 0, 0, 0, frontGroup);
+    box(0.04, 0.23, 0.03, 2.82, 2.78, 0.17, trimGray, frontGroup);
+
+    // display tujuan, nomor, no smoking, kode, dan teks sederhana pengganti logo
+    panel(1.57, 0.40, 0.06, 0.02, -0.02, 4.25, 0.08, frameBlack, 0, 0, 0, frontGroup);
+    planeSign(1.48, 0.30, -0.02, 4.25, 0.12, [
+      { text: 'HST', x: 125, y: 86, size: 72, align: 'left', color: '#ec8f68' },
+      { text: '01', x: 125, y: 166, size: 76, align: 'left', color: '#60ba80' },
+      { text: 'JAKARTA', x: 630, y: 128, size: 76, color: '#eb8b63' }
+    ], '#101114', frontGroup);
+
+    // nomor gerbong dan tanda larangan merokok ditempatkan di area abu-abu,
+    // di sebelah kiri bingkai pintu, bukan menembus pintu putih.
+    // batas kiri pintu: x = 2.06 - 1.52/2 = 1.30.
+    // sisi kanan badge: x = 1.07 + 0.34/2 = 1.24 (ada celah 0.06).
+    const badgeX = 1.07;
+    const badgeZ = 0.105; // lebih luar dari muka charcoal (z 0.02 + depth 0.04)
+    panel(0.34, 0.42, 0.06, 0.025, badgeX, 3.28, badgeZ, red, 0, 0, 0, frontGroup);
+    // angka diletakkan sangat dekat di atas plat merah, bukan melayang atau tertanam.
+    planeSign(0.29, 0.33, badgeX, 3.28, badgeZ + 0.028,
+      [{ text: '1', x: 512, y: 175, size: 174 }], null, frontGroup);
+
+    // ikon larangan merokok: seluruh elemen berlapis di luar panel dasar.
+    const noSmoke = new THREE.Group();
+    noSmoke.position.set(badgeX, 2.83, badgeZ + 0.015);
+    frontGroup.add(noSmoke);
+    const c1 = new THREE.Mesh(
+      new THREE.CircleGeometry(0.17, 48),
+      new THREE.MeshBasicMaterial({ color: 0xd92e40, depthWrite: false })
+    );
+    c1.position.z = 0.00;
+    const c2 = new THREE.Mesh(
+      new THREE.CircleGeometry(0.13, 48),
+      new THREE.MeshBasicMaterial({ color: 0xf3f2ef, depthWrite: false })
+    );
+    c2.position.z = 0.008;
+    const cig = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 0.02, 0.008),
+      new THREE.MeshBasicMaterial({ color: 0x44484c, depthWrite: false })
+    );
+    cig.position.set(0, -0.01, 0.020);
+    const slash = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26, 0.032, 0.008),
+      new THREE.MeshBasicMaterial({ color: 0xd92e40, depthWrite: false })
+    );
+    slash.rotation.z = Math.PI / 4;
+    slash.position.z = 0.035;
+    noSmoke.add(c1, c2, cig, slash);
+
+    // kode gerbong dan tulisan pada badan kereta
+    panel(1.34, 0.27, 0.02, 0.01, 0.17, 1.18, 0.10, frameBlack, 0, 0, 0, frontGroup);
+    planeSign(1.28, 0.22, 0.17, 1.18, 0.13, [{ text: 'DEMU 1 0 25 01', x: 512, y: 154, size: 90, color: '#202428' }], '#f1f2ef', frontGroup);
+    planeSign(1.70, 0.20, -2.35, 1.28, 0.12, [{ text: 'lpdp   INKA   ITS', x: 512, y: 146, size: 82, color: '#46505a' }], null, frontGroup);
+
+    // sisi kanan (putih) + pintu kaca + tangga 3 anak tangga + railing
+    const rightGroup = new THREE.Group();
+    rightGroup.position.x = rightX + 0.02;
+    // +90 derajat membuat sisi depan panel menghadap keluar (+x), bukan ke dalam massa kereta.
+    rightGroup.rotation.y = Math.PI / 2;
+    model.add(rightGroup);
+
+    // satu panel utama. tidak ditumpuk dengan panel kedua yang membuat tepian bertingkat.
+    // panel atas tepat segaris dengan fasad depan (y = 5.09).
+    panel(D, 4.04, 0.26, 0.04, 0, 3.07, 0, white, 0, 0, 0, rightGroup);
+    // aksen merah/gelap di tepi depan, dibatasi di dalam kontur atas panel.
+    box(0.19, 1.17, 0.035, -D / 2 + 0.14, 4.45, 0.044, red, rightGroup);
+    box(0.19, 2.75, 0.035, -D / 2 + 0.14, 2.49, 0.044, charcoal, rightGroup);
+    box(D - 0.1, 0.12, 0.07, 0, 1.07, 0.10, white, rightGroup);
+
+    // pintu kaca sisi kanan dan tulisan mockup
+    panel(1.20, 2.08, 0.05, 0.02, -0.10, 2.70, 0.11, trimGray, 0, 0, 0, rightGroup);
+    panel(1.12, 1.98, 0.04, 0.02, -0.10, 2.70, 0.14, glassDark, 0, 0, 0, rightGroup);
+    planeSign(1.02, 0.82, -0.10, 3.24, 0.16, [
+      { text: 'ENGINEERING MOCK UP', y: 92, size: 38 },
+      { text: 'KERETA CEPAT', y: 152, size: 54 },
+      { text: 'INDONESIA', y: 210, size: 54 }
+    ], null, rightGroup);
+    planeSign(1.0, 0.16, -0.10, 3.72, 0.16, [{ text: 'lpdp   INKA', y: 128, size: 50, color: '#525a61' }], null, rightGroup);
+
+    // tangga kanan: semua anak tangga berada di luar sisi kanan, tepat di depan pintu.
+    // arah tangga mengikuti sumbu x: tingkat tertinggi dekat pintu (x=4.3),
+    // tingkat terendah di luar badan kereta (x=6.5).
+    const stairsRight = new THREE.Group();
+    model.add(stairsRight);
+    const zDoorRight = 0.10;
+    const stepWidthRight = 1.55;
+    const rightSteps = [
+      { x: 6.30, y: 0.39 },  // pijakan pertama
+      { x: 5.70, y: 0.81 },  // pijakan kedua
+      { x: 5.10, y: 1.23 },  // pijakan ketiga
+      { x: 4.45, y: 1.65 }   // bordes depan pintu
+    ];
+    for (const step of rightSteps) {
+      box(0.72, 0.12, stepWidthRight, step.x, step.y, zDoorRight, floorStep, stairsRight);
+      box(0.72, 0.06, stepWidthRight, step.x, step.y - 0.09, zDoorRight, frameBlack, stairsRight);
+      for (const sideZ of [-0.66, 0.66]) {
+        box(0.07, Math.max(0.17, step.y - 0.10), 0.07,
+            step.x + 0.18, (step.y - 0.10) / 2, zDoorRight + sideZ,
+            frameBlack, stairsRight);
+      }
+    }
+    // konstruksi railing: tiang dan balok penghubung mengikuti kemiringan tangga.
+    function rodBetween(a, b, radius, material, parent = model) {
+      const direction = new THREE.Vector3().subVectors(b, a);
+      const piece = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, direction.length(), 10), material);
+      piece.position.copy(a).add(b).multiplyScalar(0.5);
+      piece.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+      return add(piece, parent);
+    }
+    for (const sideZ of [-0.84, 0.84]) {
+      const z = zDoorRight + sideZ;
+      const postPoints = [
+        [6.49, 0.36, 1.25],
+        [5.80, 0.80, 1.65],
+        [5.15, 1.22, 2.07],
+        [4.47, 1.64, 2.50]
+      ];
+      for (const [x, fromY, topY] of postPoints) {
+        rodBetween(new THREE.Vector3(x, fromY, z), new THREE.Vector3(x, topY, z), 0.035, frameBlack, stairsRight);
+      }
+      rodBetween(new THREE.Vector3(6.49, 1.25, z), new THREE.Vector3(4.47, 2.50, z), 0.045, frameBlack, stairsRight);
+    }
+
+    // kaki penyangga kanan bawah
+    for (const p of [[3.35, -1.70], [3.35, 1.60]]) {
+      box(0.18, 1.02, 0.18, p[0], 0.51, p[1], frameBlack);
+      box(0.26, 0.05, 0.26, p[0], 0.025, p[1], frameBlack);
+    }
+
+    // sisi kiri (abu-abu gelap) + pintu simulator + tangga 2 anak tangga
+    const leftGroup = new THREE.Group();
+    leftGroup.position.x = leftX - 0.02;
+    // -90 derajat membuat panel kiri menghadap keluar (-x).
+    leftGroup.rotation.y = -Math.PI / 2;
+    model.add(leftGroup);
+
+    // panel sisi kiri dengan ujung atas sejajar badan kereta
+    panel(D, 4.04, 0.11, 0.04, 0, 3.07, 0, darkGray, 0, 0, 0, leftGroup);
+    box(D, 0.12, 0.05, 0, 1.04, 0.08, white, leftGroup);
+
+    // pintu kaca sisi kiri dan tulisan simulator
+    panel(1.34, 2.46, 0.05, 0.02, 0.30, 2.34, 0.10, white, 0, 0, 0, leftGroup);
+    panel(1.24, 2.34, 0.04, 0.018, 0.30, 2.34, 0.13, mat(0xdce3e2, 0.25, 0.05, { transparent: true, opacity: 0.72 }), 0, 0, 0, leftGroup);
+    planeSign(1.06, 0.86, 0.30, 2.78, 0.16, [
+      { text: 'SIMULATOR', y: 76, size: 40 },
+      { text: 'KERETA CEPAT', y: 142, size: 54 },
+      { text: 'INDONESIA', y: 202, size: 54 }
+    ], null, leftGroup);
+    planeSign(1.1, 0.16, 0.30, 3.26, 0.16, [{ text: 'ITS   BRIN   lpdp   INKA', y: 130, size: 44, color: '#5b636b' }], null, leftGroup);
+
+    // tangga kiri: dua anak tangga dengan bordes, menonjol keluar sisi kiri (-x).
+    // pintu kiri berada di z=0.30, maka tangga dibuat sejajar dengan posisinya.
+    const stairsLeft = new THREE.Group();
+    model.add(stairsLeft);
+    const zDoorLeft = 0.30;
+    const leftSteps = [
+      { x: -5.70, y: 0.35 },
+      { x: -5.12, y: 0.72 },
+      { x: -4.49, y: 1.08 } // bordes tepat di bawah pintu kaca
+    ];
+    for (const step of leftSteps) {
+      box(0.76, 0.12, 1.52, step.x, step.y, zDoorLeft, floorStep, stairsLeft);
+      box(0.76, 0.07, 1.52, step.x, step.y - 0.09, zDoorLeft, frameBlack, stairsLeft);
+      for (const sideZ of [-0.67, 0.67]) {
+        box(0.07, Math.max(step.y - 0.10, 0.15), 0.07,
+            step.x - 0.16, (step.y - 0.10) / 2, zDoorLeft + sideZ,
+            frameBlack, stairsLeft);
+      }
+    }
+
+    // kaki penyangga kiri bawah
+    for (const z of [-1.75, 1.30]) {
+      box(0.18, 1.00, 0.18, -3.30, 0.50, z, frameBlack);
+      box(0.26, 0.05, 0.26, -3.30, 0.025, z, frameBlack);
+    }
+
+    // sedikit volume bawah gelap di sisi kanan belakang seperti ruang kosong bawah mockup
+    box(0.24, 1.00, 2.55, 2.70, 0.50, 0.08, frameBlack);
+
+
+
+    // panel belakang untuk menutup gap dan menyatukan sisi kanan-kiri dengan badan utama
+    const rearGroup = new THREE.Group();
+    rearGroup.position.z = backZ - 0.03;
+    model.add(rearGroup);
+    panel(W, 4.04, 0.09, 0.03, 0, 3.07, 0, white, 0, 0, 0, rearGroup);
+    // sambungan belakang menumpang sedikit ke inti, namun tidak menembus kontur atap.
+    box(0.075, 4.00, 0.09, rightX - 0.035, 3.07, backZ + 0.04, white);
+    box(0.075, 4.00, 0.09, leftX + 0.035, 3.07, backZ + 0.04, darkGray);
+
+    // sambungan cagak hitam ke badan kereta supaya tidak terlihat ngambang
+    // batang penyangga badan kereta
+    function supportConnector(x, z, height = 0.56, width = 0.20, depth = 0.20) {
+      box(width, height, depth, x, 1.02 + height / 2, z, frameBlack);
+    }
+    supportConnector(3.35, -1.70, 0.58);
+    supportConnector(3.35,  1.60, 0.58);
+    supportConnector(-3.30, -1.75, 0.60);
+    supportConnector(-3.30,  1.30, 0.60);
+    supportConnector(2.70, 0.08, 0.62, 0.24, 2.55);
+
+    // penutup atap berada di dalam batas y = 5.09, tidak ada lis samping panjang
+    // yang bisa muncul di luar panel kiri/kanan.
+    box(W - 0.14, 0.04, D - 0.12, 0, 5.07, 0, white);
+
+
+    return model;
+}
+// objek sofa cokelat dan meja kaca dari progress awal
+function oldSofa(){
+    const material = (color, roughness = 0.76, metalness = 0.0, more = {}) =>
+      new THREE.MeshStandardMaterial({color, roughness, metalness, ...more});
+    // material kain sofa, besi dan kaca
+    const fabric = material(0x796461, 0.94);           // cokelat keabu-abuan seperti foto
+    const fabricLight = material(0x8b7571, 0.96);
+    const fabricDark = material(0x62504f, 0.94);
+    const darkFrame = material(0x242223, 0.37, 0.42);
+    const shelfMat = material(0x292b2e, 0.19, 0.24);
+    const chrome = material(0xb1bbb9, 0.22, 0.73);
+    const glassEdge = material(0x7ca9a8, 0.23, 0.14, { transparent: true, opacity: 0.62, depthWrite: false });
+    const glassTop = material(0xb7d7d6, 0.10, 0.0, { transparent: true, opacity: 0.29, depthWrite: false, side: THREE.DoubleSide });
+
+    const sofaGroup = new THREE.Group();
+    const tableGroup = new THREE.Group();
+
+    function add(geometry, mat, parent, x=0, y=0, z=0) {
+      const mesh = new THREE.Mesh(geometry, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
+    function box(w, h, d, x, y, z, mat, parent) {
+      return add(new THREE.BoxGeometry(w, h, d), mat, parent, x, y, z);
+    }
+    function cylinder(top, bottom, height, x, y, z, mat, parent) {
+      return add(new THREE.CylinderGeometry(top, bottom, height, 16), mat, parent, x, y, z);
+    }
+    // bentuk dasar bantalan sofa dengan sudut melengkung
+    function roundedShape(width, height, r) {
+      const x = -width/2, y = -height/2;
+      r = Math.min(r, width/2, height/2);
+      const shape = new THREE.Shape();
+      shape.moveTo(x+r, y);
+      shape.lineTo(x+width-r, y);
+      shape.quadraticCurveTo(x+width, y, x+width, y+r);
+      shape.lineTo(x+width, y+height-r);
+      shape.quadraticCurveTo(x+width, y+height, x+width-r, y+height);
+      shape.lineTo(x+r, y+height);
+      shape.quadraticCurveTo(x, y+height, x, y+height-r);
+      shape.lineTo(x, y+r);
+      shape.quadraticCurveTo(x, y, x+r, y);
+      shape.closePath();
+      return shape;
+    }
+    // bantalan sofa dengan ketebalan
+    function upholstered(w, h, d, radius, x, y, zBack, mat, parent) {
+      return add(new THREE.ExtrudeGeometry(roundedShape(w, h, radius), {
+        depth: d, curveSegments: 12, steps: 1,
+        bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.015, bevelSegments: 2
+      }), mat, parent, x, y, zBack);
+    }
+    function rodBetween(a, b, topRadius, bottomRadius, mat, parent) {
+      const delta = new THREE.Vector3().subVectors(b, a);
+      const rod = add(new THREE.CylinderGeometry(topRadius, bottomRadius, delta.length(), 16), mat, parent);
+      rod.position.copy(a).add(b).multiplyScalar(0.5);
+      rod.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), delta.normalize());
+      return rod;
+    }
+
+    // 4. sofa: bentuk sesuai foto, bukan kursi kantor atau sofa dengan sandaran tinggi.
+    // bagian belakang sofa menghadap ke arah z negatif, bagian depan menghadap z positif.
+    sofaGroup.position.set(0, 0, -1.00);
+    // struktur utama di bawah bantal dudukan
+    box(3.28, 0.31, 1.16, 0, 0.45, -0.92, fabricDark, sofaGroup);
+    // sandaran belakang: relatif rendah dan lebar
+    upholstered(3.36, 0.97, 0.24, 0.15, 0, 1.04, -1.62, fabric, sofaGroup);
+    // bantalan sandaran depan (dua bagian bersambung rapat, dibatasi jahitan kecil)
+    upholstered(1.59, 0.76, 0.24, 0.11, -0.80, 1.04, -1.38, fabricLight, sofaGroup);
+    upholstered(1.59, 0.76, 0.24, 0.11,  0.80, 1.04, -1.38, fabricLight, sofaGroup);
+    // dua bantalan dudukan datar dan tebal
+    upholstered(1.59, 0.24, 1.09, 0.09, -0.81, 0.75, -1.19, fabricLight, sofaGroup);
+    upholstered(1.59, 0.24, 1.09, 0.09,  0.81, 0.75, -1.19, fabricLight, sofaGroup);
+    // dua sandaran tangan samping dengan tepian atas melengkung
+    for (const x of [-1.77, 1.77]) {
+      upholstered(0.37, 1.00, 1.48, 0.15, x, 0.99, -1.62, fabric, sofaGroup);
+      // panel dalam tipis memberi transisi halus dari sandaran ke dudukan
+      box(0.065, 0.38, 1.08, x + (x < 0 ? 0.13 : -0.13), 0.59, -0.88, fabricDark, sofaGroup);
+    }
+    // empat kaki sofa menopang rangka dudukan tanpa celah.
+    // dasar rangka sofa berada di y = 0.45 - 0.31/2 = 0.295.
+    // kaki dari lantai (y = 0) sampai y = 0.38, sehingga bagian atasnya
+    // masuk 0.085 ke dalam rangka: sambungannya tidak terlihat menggantung.
+    const sofaLegHeight = 0.38;
+    for (const x of [-1.52, 1.52]) {
+      for (const z of [-1.43, -0.43]) {
+        cylinder(0.054, 0.067, sofaLegHeight, x, sofaLegHeight/2, z, darkFrame, sofaGroup);
+      }
+    }
+
+    // 5. meja: kaca bening di atas, rak hitam mengilap di bawah, dan 4 kaki ramping.
+    tableGroup.position.set(0, 0, 1.52);
+    const topY = 0.82;
+    const shelfY = 0.32;
+    // kaki dirancang bertumpu di lantai dan langsung menopang kaca, tanpa celah.
+    for (const x of [-1.48, 1.48]) {
+      for (const z of [-0.57, 0.57]) {
+        rodBetween(new THREE.Vector3(x*1.08, 0.035, z*1.17),
+                   new THREE.Vector3(x, topY-0.018, z),
+                   0.035, 0.046, darkFrame, tableGroup);
+        // bulatan pengikat kaca pada setiap sudut
+        cylinder(0.075, 0.075, 0.016, x, topY+0.016, z, chrome, tableGroup);
+      }
+    }
+    // rak bawah — sedikit lebih kecil daripada kaca atas, warna nyaris hitam.
+    box(3.10, 0.033, 1.24, 0, shelfY, 0, shelfMat, tableGroup);
+    // dua batang penyangga rak bawah yang tidak menutup bentuk kaki.
+    for (const x of [-1.38,1.38]) box(0.035,0.035,1.24,x,shelfY-0.026,0,darkFrame,tableGroup);
+    // empat tepi kaca tipis (bukan dua lembar kaca yang saling bertumpuk).
+    // bentuk ini menghindari dua permukaan sejajar yang bisa tampak berkedip/z-fighting.
+    for (const z of [-0.808, 0.808]) box(3.79,0.022,0.018,0,topY,z,glassEdge,tableGroup);
+    for (const x of [-1.887, 1.887]) box(0.018,0.022,1.60,x,topY,0,glassEdge,tableGroup);
+    // bidang kaca berada di dalam tepi, tidak menembus penyangga kaca.
+    const glass = box(3.77,0.012,1.60,0,topY,0,glassTop,tableGroup);
+    glass.castShadow = false;
+    glass.receiveShadow = false;
+
+
+    const group = new THREE.Group();
+    group.add(sofaGroup, tableGroup);
+    return group;
+}
+// material dasar objek interior
+const mat = (color, roughness = 0.75, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+const white = mat(0xf5f4ef);
+const blank = mat(0xffffff);
+const gray = mat(0xd5d4ce);
+const frame = mat(0xb9b9ae);
+const black = mat(0x25282a, 0.46);
+const felt = mat(0x656a6e);
+const desk = mat(0xe5ddc8);
+const pink = 0xd88989;
+const yellow = 0xf1cb1a;
+const dark = 0x303943;
+const glass = mat(0xc5dce1, 0.2, { transparent: true, opacity: 0.19, depthWrite: false, side: THREE.DoubleSide });
+
+// fungsi membuat balok dari geometri, material dan posisi
+function box(w, h, d, x, y, z, m, parent = interior) {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    o.position.set(x, y, z);
+    o.castShadow = m !== glass;
+    o.receiveShadow = m !== glass;
+    parent.add(o);
+    return o;
+}
+
+// fungsi membuat silinder untuk kaki dan pegangan
+function cyl(r, h, x, y, z, m, parent = interior) {
+    const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 16), m);
+    o.position.set(x, y, z);
+    o.castShadow = true;
+    parent.add(o);
+    return o;
+}
+
+// fungsi membuat batang silinder di antara dua titik
+function bar(a, b, r, m, parent = interior) {
+    a = new THREE.Vector3(...a);
+    b = new THREE.Vector3(...b);
+    const d = b.clone().sub(a);
+    const o = cyl(r, d.length(), 0, 0, 0, m, parent);
+    o.position.copy(a).add(b).multiplyScalar(0.5);
+    // arah silinder disesuaikan dengan arah batang
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    return o;
+}
+
+// fungsi mengelompokkan dan mengatur posisi objek
+function group(x, z, rotation = 0, parent = interior) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = rotation;
+    parent.add(g);
+    return g;
+}
+
+// tekstur kayu lantai dibuat menggunakan canvas dua dimensi
+const c = document.createElement('canvas');
+c.width = c.height = 1024;
+const ctx = c.getContext('2d');
+let seed = 42;
+function rnd() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+}
+
+// pola papan kayu dan garis serat pada tiap papan
+for (let j = 0; j < 12; j++) {
+    const x = j * 1024 / 12;
+    for (let k = -1; k < 4; k++) {
+        const y = k * 340 + (j % 3) * 113;
+        const v = Math.floor(rnd() * 26);
+        ctx.fillStyle = `rgb(${130 + v},${90 + v},${60 + v})`;
+        ctx.fillRect(x, y, 86, 340);
+        ctx.strokeStyle = '#59422e';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(x, y, 86, 340);
+        for (let n = 0; n < 65; n++) {
+            const xx = x + rnd() * 84;
+            ctx.strokeStyle = rnd() > 0.5 ? '#ebc49b28' : '#402a192d';
+            ctx.lineWidth = 0.4 + rnd() * 1.5;
+            ctx.beginPath();
+            ctx.moveTo(xx, y);
+            ctx.bezierCurveTo(xx + 5, y + 100, xx - 5, y + 230, xx, y + 340);
+            ctx.stroke();
+        }
+    }
+}
+
+// texture mapping pada material lantai
+const woodtex = new THREE.CanvasTexture(c);
+woodtex.colorSpace = THREE.SRGBColorSpace;
+woodtex.wrapS = woodtex.wrapT = THREE.RepeatWrapping;
+woodtex.repeat.set(5, 2);
+woodtex.anisotropy = 8;
+const wood = mat(0xffffff, 0.8, { map: woodtex });
+
+// bidang dasar putih untuk area yang belum dikerjakan
+const ground = box(38, 0.18, 26, 0, -0.32, 0, blank, scene);
+ground.castShadow = false;
+
+// lantai kayu ruang utama ccws
+box(18, 0.18, 7, 0, -0.09, 0, wood);
+// lantai kayu ruang diskusi tambahan
+box(6.7, 0.18, 5.4, 4.9, -0.09, -6.2, wood);
+// dinding, jendela, pintu, pilar, atap dan plafon belum dibuat
+
+// fungsi penempatan kursi putar dari model sebelumnya
+function chair(x, z, ang, col, parent = interior) {
+    const g = previous.makeChair(col, col);
+    g.scale.setScalar(0.82);
+    g.rotation.y = ang;
+    g.position.set(x, 0, z);
+    parent.add(g);
+    return g;
+}
+
+// fungsi membuat meja dengan rangka besi dan partisi opsional
+function table(w, d, h, x, z, rot = 0, partition = false) {
+    const g = group(x, z, rot);
+    // papan permukaan meja
+    box(w, 0.045, d, 0, h, 0, desk, g);
+    // empat kaki meja dan penghubung samping
+    for (const xx of [-w / 2 + 0.035, w / 2 - 0.035]) {
+        for (const zz of [-d / 2 + 0.035, d / 2 - 0.035]) {
+            box(0.035, h, 0.035, xx, h / 2 - 0.02, zz, black, g);
+        }
+        box(0.035, 0.035, d - 0.035, xx, 0.035, 0, black, g);
+        box(0.035, 0.035, d - 0.035, xx, h - 0.045, 0, black, g);
+    }
+    // rangka horizontal di bawah papan meja
+    for (const zz of [-d / 2 + 0.035, d / 2 - 0.035]) {
+        box(w - 0.04, 0.035, 0.035, 0, h - 0.05, zz, black, g);
+    }
+    // sekat abu-abu untuk meja kerja individual, bukan dinding ruangan
+    if (partition) {
+        box(w, 0.47, 0.055, 0, h + 0.25, -d / 2 + 0.03, felt, g);
+        for (const xx of [-w / 2 + 0.025, w / 2 - 0.025]) {
+            box(0.055, 0.47, d * 0.65, xx, h + 0.25, -d * 0.16, felt, g);
+        }
+    }
+    return g;
+}
+
+// empat meja individual dan kursi di sisi depan
+for (let i = 0; i < 4; i++) {
+    const x = -6.55 + i * 1.18;
+    table(1.06, 0.67, 0.76, x, 2.93, Math.PI, true);
+    chair(x, 2.03, Math.PI, i === 3 ? dark : pink);
+}
+
+// sofa cokelat dan meja kaca di dekat pintu samping
+const s = oldSofa();
+s.scale.setScalar(0.48);
+s.rotation.y = Math.PI;
+s.position.set(-8.05, 0, 1.75);
+interior.add(s);
+
+// tiga kelompok meja diskusi dan kursi di ruang utama
+for (const [x, col] of [[-5.2, 0], [-2.4, dark], [0.4, yellow]]) {
+    for (const dx of [-0.43, 0.43]) {
+        table(0.85, 1.05, 0.76, x + dx, 0.05);
+    }
+    if (col) chair(x, 0.98, 0, col);
+    if (col === yellow) chair(x, -0.92, Math.PI, dark);
+}
+
+// fungsi membuat kursi tinggi hitam
+function stool(x, z, ang) {
+    const g = group(x, z, ang);
+    // dudukan dan sandaran kursi tinggi
+    box(0.42, 0.045, 0.40, 0, 0.68, 0, black, g);
+    box(0.40, 0.23, 0.045, 0, 0.80, 0.18, black, g);
+    // empat kaki kursi tinggi
+    for (const xx of [-1, 1]) {
+        for (const zz of [-1, 1]) {
+            bar([xx * 0.21, 0.02, zz * 0.20], [xx * 0.15, 0.68, zz * 0.14], 0.018, black, g);
+        }
+    }
+    // pijakan kaki kursi
+    bar([-0.20, 0.25, -0.17], [0.20, 0.25, -0.17], 0.015, black, g);
+}
+
+// meja tinggi dan kursi di sisi depan ruangan
+for (const x of [1.15, 5.0]) {
+    table(1.65, 0.48, 1.02, x, 3.05);
+    stool(x - 0.35, 2.48, Math.PI);
+}
+
+// meja panjang di ruang diskusi tambahan
+const meetingTable = previous.makeTables();
+meetingTable.scale.set(0.72, 1, 0.78);
+meetingTable.position.set(4.85, 0, -6.5);
+interior.add(meetingTable);
+
+// delapan kursi putar mengelilingi meja diskusi tambahan
+for (const [x, z, a, col] of [
+    [2.45, -5.3, 0, 0xa6b7b6], [3.55, -5.3, 0, yellow],
+    [4.65, -5.3, 0, yellow], [5.75, -5.3, 0, dark],
+    [6.85, -5.3, 0, 0xa8b7b4], [3.4, -7.75, Math.PI, pink],
+    [4.6, -7.75, Math.PI, dark], [5.8, -7.75, Math.PI, 0x949d9e]
+]) {
+    chair(x, z, a, col);
+}
+
+// fungsi membuat sofa hitam dengan rangka besi
+function armchair(x, z, ang, w = 0.78) {
+    const g = group(x, z, ang);
+    const leather = mat(0x222527, 0.42);
+    // dudukan dan sandaran belakang sofa
+    box(w, 0.30, 0.72, 0, 0.32, 0, leather, g);
+    box(w, 0.43, 0.15, 0, 0.67, 0.30, leather, g);
+    // sandaran tangan, kaki dan rangka samping
+    for (const xx of [-w / 2 + 0.075, w / 2 - 0.075]) {
+        box(0.15, 0.50, 0.73, xx, 0.48, 0, leather, g);
+        for (const zz of [-0.32, 0.32]) {
+            box(0.035, 0.28, 0.035, xx, 0.14, zz, frame, g);
+        }
+        box(0.035, 0.035, 0.69, xx, 0.23, 0, frame, g);
+    }
+}
+
+// deretan empat sofa hitam di ruang diskusi
+for (let i = 0; i < 4; i++) armchair(2.1 + i * 0.91, -8.42, Math.PI);
+// sofa hitam tambahan dekat tangga
+armchair(7.78, -4.85, -Math.PI / 2, 0.95);
+
+// mockup kereta cepat dari progress awal
+const tr = oldTrain();
+tr.scale.set(0.48, 0.65, 0.65);
+tr.rotation.y = -Math.PI / 2;
+tr.position.set(7.1, 0, 0);
+interior.add(tr);
+// lantai putih di bawah mockup kereta
+box(2.7, 0.018, 6.8, 7.4, 0.012, 0, white);
+// lemari putih di samping mockup kereta
+box(0.60, 1.6, 0.62, 5.9, 0.8, 2.88, white);
+
+// fungsi membuat meja resepsionis
+function counter(x, w) {
+    const g = group(x, -2.85);
+    // badan, permukaan dan panel bawah meja resepsionis
+    box(w, 0.96, 0.65, 0, 0.48, 0, gray, g);
+    box(w + 0.08, 0.06, 0.72, 0, 0.99, 0, desk, g);
+    box(w, 0.28, 0.018, 0, 0.15, 0.335, desk, g);
+    return g;
+}
+
+// dua meja resepsionis dan kursi kuning
+counter(-7.2, 2.2);
+counter(-4.6, 1.5);
+chair(-5.95, -2.1, 0, yellow);
+// kulkas minuman dengan pintu kaca
+box(0.68, 1.85, 0.62, -7.1, 0.925, -3.06, gray);
+box(0.59, 1.47, 0.025, -7.1, 0.91, -2.735, glass);
+// kulkas hitam di belakang resepsionis
+box(0.58, 1.45, 0.59, -6.35, 0.725, -3.03, black);
+
+// gerobak kopi kayu, masih berupa bentuk dasar
+const cart = group(-2.9, -2.85);
+const cartwood = mat(0x99582d);
+// badan bawah dan panel atas gerobak
+box(1.1, 0.83, 0.62, 0, 0.46, 0, cartwood, cart);
+box(1.12, 0.89, 0.58, 0, 1.31, 0, white, cart);
+// rangka kayu vertikal dan horizontal
+for (const xx of [-0.55, 0.55]) box(0.055, 0.95, 0.62, xx, 1.29, 0, cartwood, cart);
+for (const yy of [0.87, 1.32, 1.76]) box(1.17, 0.055, 0.65, 0, yy, 0, cartwood, cart);
+// penutup bagian atas gerobak
+box(1.3, 0.09, 0.8, 0, 1.80, 0, cartwood, cart);
+
+// tangga interior menuju lantai atas
+for (let i = 0; i < 12; i++) {
+    const h = 0.21 * (i + 1);
+    // anak tangga dari balok dengan tinggi bertahap
+    box(1.0, h, 0.26, 7.45, h / 2, -3.75 - i * 0.26, gray);
+    // tiang pegangan tangga
+    if (i % 2 === 0) {
+        bar([6.94, h, -3.75 - i * 0.26], [6.94, h + 0.73, -3.75 - i * 0.26], 0.015, frame);
+    }
+}
+// pegangan tangga miring
+bar([6.94, 0.94, -3.75], [6.94, 3.25, -6.61], 0.025, frame);
+
+// alas rumput untuk miniatur hewan yang belum dibuat
+box(2.3, 0.075, 1.75, 3.0, 0.042, 0.1, mat(0x648347));
+
+// posisi awal kamera, tanpa panel menu
+camera.position.set(-16, 16, 22);
+controls.target.set(0, 0.45, -1.9);
+controls.update();
+
+// menyesuaikan ukuran kamera dan renderer saat ukuran layar berubah
+window.addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+});
+
+// animation loop sesuai contoh materi pertemuan enam
+function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+}
+animate();
+</script></body></html>

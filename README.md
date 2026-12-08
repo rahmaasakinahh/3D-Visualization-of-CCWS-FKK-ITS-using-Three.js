@@ -24,7 +24,7 @@ Alternatif: `python -m http.server 5173`, atau VS Code extension *Live Server*.
 | Transformasi & kamera | OrbitControls, preset kamera (depan/kiri/kanan/belakang/atas) dengan animasi halus |
 | Pencahayaan | Hemisphere + directional light (bayangan PCF soft), slider tinggi & arah matahari, mode malam + lampu portal |
 | Tekstur | Paving herringbone, rumput, kerikil, kulit pohon birch (packed texture di .glb) |
-| Ekstra | Wireframe, auto-rotate, toggle bayangan, loading bar, slot interior |
+| Ekstra | Mode jalan (WASD + mouse, tabrakan dinding, naik tangga/ramp), wireframe, auto-rotate, toggle bayangan, loading bar, slot interior |
 
 ## Struktur folder
 

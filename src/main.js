@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MODELS, CAMERA_PRESETS } from './config.js';
 import { createLighting } from './lighting.js';
+import { createWalk } from './walk.js';
 
 const canvas = document.getElementById('c');
 const bar = document.getElementById('bar');
@@ -109,9 +110,24 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+// ---------- mode jalan ----------
+const walk = createWalk(camera, canvas, () => Object.values(groups).filter((g) => g.visible));
+const hint = document.getElementById('hint');
+document.getElementById('walk').onclick = () => {
+  tween = null;
+  const dist = Math.max(size.x, size.z) * 0.5 + 6;
+  walk.enter(center.x, center.z + dist); // mulai di depan gedung
+};
+walk.controls.addEventListener('lock', () => { hint.style.display = 'block'; ui.style.display = 'none'; controls.enabled = false; });
+walk.controls.addEventListener('unlock', () => {
+  hint.style.display = 'none'; ui.style.display = 'block'; controls.enabled = true;
+  controls.target.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10));
+});
+
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
-  stepTween(clock.getDelta());
-  controls.update();
+  const dt = Math.min(clock.getDelta(), 0.05);
+  stepTween(dt);
+  if (walk.active) walk.update(dt); else controls.update();
   renderer.render(scene, camera);
 });

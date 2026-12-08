@@ -37,8 +37,10 @@
     <label><input type="checkbox" id="shadow" checked> Bayangan</label>
     <label><input type="checkbox" id="rot"> Putar otomatis</label>
     <label><input type="checkbox" id="wire"> Wireframe</label>
-    <button id="interior" style="margin-top:8px;width:100%">Interior</button>
+    <button id="walk" style="margin-top:8px;width:100%;background:#15803d">Mode jalan (WASD)</button>
+    <button id="interior" style="margin-top:6px;width:100%">Interior</button>
   </div>
+  <div id="hint" style="display:none;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#000a;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px">WASD / panah = jalan · Shift = lari · mouse = menoleh · Esc = keluar</div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

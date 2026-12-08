@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CCWS STP ITS – Model 3D</title>
+  <style>
+    html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;background:#a9d4f5}
+    #c{width:100vw;height:100vh;display:block}
+    #ui{position:fixed;top:12px;left:12px;background:#fffd;backdrop-filter:blur(6px);padding:12px 14px;border-radius:12px;font-size:13px;max-width:230px;box-shadow:0 2px 12px #0003}
+    #ui h1{font-size:14px;margin:0 0 8px}
+    #ui label{display:block;margin:6px 0 2px}
+    #ui input[type=range]{width:100%}
+    #cams{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+    button{border:0;background:#1d4ed8;color:#fff;border-radius:6px;padding:5px 9px;cursor:pointer}
+    button:disabled{background:#999;cursor:not-allowed}
+    #loading{position:fixed;inset:0;display:grid;place-content:center;background:#0b1226;color:#fff;gap:10px;text-align:center}
+    #barwrap{width:240px;height:6px;background:#fff3;border-radius:3px}
+    #bar{height:100%;width:0;background:#60a5fa;border-radius:3px}
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="loading"><div>Memuat model CCWS…</div><div id="barwrap"><div id="bar"></div></div></div>
+  <div id="ui">
+    <h1>CCWS STP ITS</h1>
+    <div id="cams"></div>
+    <label><input type="checkbox" id="night"> Mode malam</label>
+    <label>Tinggi matahari <input type="range" id="sun" min="8" max="85" value="55"></label>
+    <label>Arah matahari <input type="range" id="az" min="-90" max="90" value="35"></label>
+    <label><input type="checkbox" id="shadow" checked> Bayangan</label>
+    <label><input type="checkbox" id="rot"> Putar otomatis</label>
+    <label><input type="checkbox" id="wire"> Wireframe</label>
+    <button id="interior" style="margin-top:8px;width:100%">Interior</button>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

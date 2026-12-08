@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
-// Mode jalan orang pertama: WASD / panah, mouse untuk menoleh, Shift = lari, Esc = keluar.
+// Mode jalan orang pertama: WASD / panah, mouse menoleh, Shift lari, Esc keluar.
 export function createWalk(camera, dom, getColliders) {
   const controls = new PointerLockControls(camera, dom);
   const keys = {};
@@ -33,12 +33,10 @@ export function createWalk(camera, dom, getColliders) {
       dir.normalize();
       const chest = camera.position.clone(); chest.y = groundY + 0.9;
       const step = SPEED * (keys.ShiftLeft ? RUN : 1) * dt;
-      // geser per sumbu supaya bisa "menyusuri" dinding
       const dx = new THREE.Vector3(dir.x, 0, 0), dz = new THREE.Vector3(0, 0, dir.z);
       if (dx.x && !blocked(chest, dx)) camera.position.x += dx.x * step;
       if (dz.z && !blocked(chest, dz)) camera.position.z += dz.z * step;
     }
-    // ikuti permukaan tanah (tangga, ramp, podium)
     ray.set(new THREE.Vector3(camera.position.x, camera.position.y + 1, camera.position.z), down);
     ray.far = 6;
     const hit = ray.intersectObjects(getColliders(), true)[0];
@@ -48,10 +46,8 @@ export function createWalk(camera, dom, getColliders) {
 
   return {
     controls, update,
-    enter(x, z) {
-      camera.position.set(x, groundY + EYE, z);
-      controls.lock();
-    },
+    enter(x, z) { camera.position.set(x, groundY + EYE, z); controls.lock(); },
+    exit() { controls.unlock(); },
     get active() { return controls.isLocked; },
   };
 }

@@ -1,133 +1,216 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MODELS, CAMERA_PRESETS } from './config.js';
+import { MODELS, PARTS, VIEWS, INTERIOR_VIEWS } from './config.js';
 import { createLighting } from './lighting.js';
 import { createWalk } from './walk.js';
 
-const canvas = document.getElementById('c');
-const bar = document.getElementById('bar');
-const loading = document.getElementById('loading');
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
 
-// ---------- renderer / scene / camera ----------
+// ---------- renderer / scene / kamera ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+$('gl').textContent = renderer.capabilities.isWebGL2 ? 'WebGL2 aktif' : 'WebGL1';
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 600);
-const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true;
-controls.maxPolarAngle = Math.PI * 0.495;
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 700);
+const orbit = new OrbitControls(camera, canvas);
+orbit.enableDamping = true;
+orbit.maxPolarAngle = Math.PI * 0.495;
+orbit.minDistance = 1;
+orbit.maxDistance = 140;
 
 const light = createLighting(scene);
-const center = new THREE.Vector3();
-let size = new THREE.Vector3(30, 10, 30);
-const groups = {};
 
 // ---------- load model ----------
 const loader = new GLTFLoader();
+const groups = {};
 function loadModel(key) {
   const m = MODELS[key];
-  if (!m) return Promise.resolve();
+  if (!m) return Promise.resolve(null);
   return new Promise((res, rej) =>
     loader.load(m.url, (g) => {
       g.scene.traverse((o) => {
-        if (o.isMesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-          if (o.material) o.material.side = o.material.transparent ? THREE.DoubleSide : o.material.side;
-        }
+        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
       });
       groups[key] = g.scene;
       scene.add(g.scene);
       res(g.scene);
-    }, (e) => { if (e.total) bar.style.width = (e.loaded / e.total * 100).toFixed(0) + '%'; }, rej)
+    }, (e) => { if (e.total) $('bar').style.width = ((e.loaded / e.total) * 100).toFixed(0) + '%'; }, rej)
   );
 }
-
 await loadModel('eksterior');
-const box = new THREE.Box3().setFromObject(groups.eksterior);
-box.getCenter(center);
-box.getSize(size);
-loading.remove();
-light.update(center);
+$('loading').remove();
+const root = groups.eksterior;
 
-// ---------- kamera: preset + animasi halus ----------
+// ---------- bounding box per bagian ----------
+function bboxOf(prefixes) {
+  const b = new THREE.Box3();
+  root.traverse((o) => { if (o.isMesh && prefixes.some((p) => o.name.startsWith(p))) b.expandByObject(o); });
+  return b.isEmpty() ? null : b;
+}
+const whole = new THREE.Box3().setFromObject(root);
+const wc = whole.getCenter(new THREE.Vector3());
+const ws = whole.getSize(new THREE.Vector3());
+const B = Object.fromEntries(Object.entries(PARTS).map(([k, v]) => [k, bboxOf(v)]));
+const F = B.fasad || whole;
+const fc = F.getCenter(new THREE.Vector3());
+const fw = F.getSize(new THREE.Vector3()).x;
+const frontZ = F.max.z;
+const portalX = B.portal ? B.portal.getCenter(new THREE.Vector3()).x : fc.x;
+
+// tanah luas di sekeliling model
+const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64), new THREE.MeshStandardMaterial({ color: 0x739c55, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.position.set(wc.x, whole.min.y - 0.05, wc.z);
+ground.receiveShadow = true;
+scene.add(ground);
+
+light.setCenter(wc);
+if (B.fasad) light.addLamp(new THREE.Vector3(portalX, 3.2, frontZ + 1.2));
+if (B.kanopi) light.addLamp(B.kanopi.getCenter(new THREE.Vector3()).setY(3));
+
+// ---------- tampilan kamera ----------
+function viewFor(id) {
+  const T = (x, y, z) => new THREE.Vector3(x, y, z);
+  const side = (bb) => (bb ? Math.sign(bb.getCenter(new THREE.Vector3()).x - fc.x) || -1 : -1);
+  switch (id) {
+    case 'kiri': return [T(fc.x - fw * 0.95, 3.6, frontZ + fw * 0.4), T(fc.x + fw * 0.1, 2, frontZ - 1)];
+    case 'kanan': return [T(fc.x + fw * 0.95, 3.6, frontZ + fw * 0.4), T(fc.x - fw * 0.1, 2, frontZ - 1)];
+    case 'pintu': return [T(portalX, 2.1, frontZ + 7.5), T(portalX, 1.8, frontZ)];
+    case 'kanopi': case 'parkir': {
+      const bb = (id === 'kanopi' ? B.kanopi : B.parkir) || whole;
+      const c = bb.getCenter(new THREE.Vector3());
+      const s = side(bb), d = Math.max(bb.getSize(new THREE.Vector3()).x, 10);
+      return [T(c.x + s * d * 0.9, 5.5, c.z + d * 1.1), T(c.x, 1.6, c.z)];
+    }
+    case 'belakang': return [T(fc.x + fw * 0.4, 6, whole.min.z - fw * 0.55), T(wc.x, 2, wc.z)];
+    case 'atas': return [T(wc.x, Math.max(ws.x, ws.z) * 1.15, wc.z + 0.5), T(wc.x, 0, wc.z)];
+    default: return [T(fc.x - fw * 0.6, 6.5, frontZ + fw * 0.95), T(fc.x, 2.2, fc.z)];
+  }
+}
 let tween = null;
-function goTo(name) {
-  const p = CAMERA_PRESETS[name];
-  const d = Math.max(size.x, size.z) * 0.95 * p.dist;
-  const target = new THREE.Vector3(center.x, box.min.y + size.y * 0.3, center.z);
-  const to = target.clone().add(new THREE.Vector3(...p.dir).normalize().multiplyScalar(d));
-  tween = { t: 0, fromPos: camera.position.clone(), toPos: to, fromTar: controls.target.clone(), toTar: target };
+function goTo(id) {
+  if (walk.active) walk.exit();
+  const [pos, tar] = viewFor(id);
+  tween = { t: 0, p0: camera.position.clone(), p1: pos, t0: orbit.target.clone(), t1: tar };
 }
 function stepTween(dt) {
   if (!tween) return;
   tween.t = Math.min(1, tween.t + dt / 1.1);
-  const k = tween.t * tween.t * (3 - 2 * tween.t); // smoothstep
-  camera.position.lerpVectors(tween.fromPos, tween.toPos, k);
-  controls.target.lerpVectors(tween.fromTar, tween.toTar, k);
+  const k = tween.t * tween.t * (3 - 2 * tween.t);
+  camera.position.lerpVectors(tween.p0, tween.p1, k);
+  orbit.target.lerpVectors(tween.t0, tween.t1, k);
   if (tween.t >= 1) tween = null;
 }
-camera.position.set(center.x + 30, 18, center.z + 40);
-goTo('depan');
+{ const [p, t] = viewFor('awal'); camera.position.copy(p); orbit.target.copy(t); }
 
-// ---------- UI ----------
-const ui = document.getElementById('ui');
-for (const [k, p] of Object.entries(CAMERA_PRESETS)) {
+// ---------- UI: tombol ----------
+const viewBox = $('views');
+VIEWS.forEach((v) => {
   const b = document.createElement('button');
-  b.textContent = p.label;
-  b.onclick = () => goTo(k);
-  ui.querySelector('#cams').append(b);
+  b.className = 'chip'; b.textContent = v.label; b.onclick = () => goTo(v.id);
+  viewBox.append(b);
+});
+const intBox = $('interiors');
+INTERIOR_VIEWS.forEach((v) => {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = v.label;
+  b.disabled = !MODELS.interior; b.title = MODELS.interior ? '' : 'Interior belum dibuat';
+  intBox.append(b);
+});
+
+// ---------- UI: waktu & cahaya ----------
+let hour = 16.4;
+function fmt(h) { const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+function applyTime() { $('time').value = hour; $('clock').textContent = fmt(hour); light.setTime(hour); }
+$('time').oninput = (e) => { hour = +e.target.value; applyTime(); };
+applyTime();
+let cycle = false;
+$('cycle').onchange = (e) => (cycle = e.target.checked);
+$('shadow').onchange = (e) => { light.sun.castShadow = e.target.checked; renderer.shadowMap.needsUpdate = true; };
+$('spin').onchange = (e) => (orbit.autoRotate = e.target.checked);
+
+// tekstur on/off
+const texStore = new Map();
+$('tex').onchange = (e) => {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      if (!texStore.has(m)) texStore.set(m, m.map);
+      m.map = e.target.checked ? texStore.get(m) : null;
+      m.needsUpdate = true;
+    }
+  });
+};
+
+// buka atap
+$('roof').onchange = (e) => {
+  root.traverse((o) => { if (o.isMesh && PARTS.atap.some((p) => o.name.startsWith(p))) o.visible = !e.target.checked; });
+};
+
+// urai hierarki (exploded view): tiap kelompok bergeser ke arahnya sendiri
+const EXPLODE = [
+  [/^atap_/, [0, 9, 0]],
+  [/^(kanopi_samping__)/, [-8, 3, 0]],
+  [/^parkir_motor__/, [8, 3, 0]],
+  [/^(birch_|pohon_)/, [0, 0, -10]],
+  [/^(fasad_depan__|portal_|teras_|tangga_|ramp_)/, [0, 0, 7]],
+  [/^(rumput|kerikil|podium|halaman|tanah_|pot|daun_pot|ujung_daun)/, [0, -2.5, 4]],
+];
+const exploded = [];
+root.traverse((o) => {
+  if (!o.isMesh) return;
+  const hit = EXPLODE.find(([re]) => re.test(o.name));
+  if (hit) exploded.push({ o, base: o.position.clone(), off: new THREE.Vector3(...hit[1]) });
+});
+let explode = 0, explodeTarget = 0;
+$('explode').onchange = (e) => (explodeTarget = e.target.checked ? 1 : 0);
+
+// mode orbit / jalan
+const walk = createWalk(camera, canvas, () => [root].filter((g) => g.visible));
+const hint = $('hint');
+function setMode(m) {
+  $('mOrbit').classList.toggle('on', m === 'orbit');
+  $('mWalk').classList.toggle('on', m === 'walk');
+  hint.textContent = m === 'walk' ? 'WASD / panah = jalan · Shift = lari · mouse = menoleh · Esc = keluar' : 'Seret untuk memutar; Ctrl + gulir untuk zoom';
 }
-document.getElementById('night').onchange = (e) => { light.state.night = e.target.checked; light.update(center); };
-document.getElementById('sun').oninput = (e) => { light.state.angle = +e.target.value; light.update(center); };
-document.getElementById('az').oninput = (e) => { light.state.azimuth = +e.target.value; light.update(center); };
-document.getElementById('shadow').onchange = (e) => { light.sun.castShadow = e.target.checked; };
-document.getElementById('rot').onchange = (e) => { controls.autoRotate = e.target.checked; };
-document.getElementById('wire').onchange = (e) => {
-  scene.traverse((o) => { if (o.isMesh && o.material) o.material.wireframe = e.target.checked; });
-};
-const interiorBtn = document.getElementById('interior');
-if (!MODELS.interior) { interiorBtn.disabled = true; interiorBtn.title = 'Interior belum dibuat'; }
-interiorBtn.onclick = async () => {
-  if (!groups.interior) await loadModel('interior');
-  const on = groups.interior.visible = !groups.interior.visible;
-  groups.eksterior.visible = !on;
-};
+$('mOrbit').onclick = () => { if (walk.active) walk.exit(); setMode('orbit'); };
+$('mWalk').onclick = () => { tween = null; walk.enter(portalX, frontZ + 8); };
+walk.controls.addEventListener('lock', () => { orbit.enabled = false; setMode('walk'); });
+walk.controls.addEventListener('unlock', () => {
+  orbit.enabled = true; setMode('orbit');
+  orbit.target.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(8));
+});
+$('reset').onclick = () => goTo('awal');
+$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen());
 
 // ---------- loop ----------
 function resize() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
+  const r = $('view').getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / r.height;
   camera.updateProjectionMatrix();
 }
+new ResizeObserver(resize).observe($('view'));
 addEventListener('resize', resize);
 resize();
 
-// ---------- mode jalan ----------
-const walk = createWalk(camera, canvas, () => Object.values(groups).filter((g) => g.visible));
-const hint = document.getElementById('hint');
-document.getElementById('walk').onclick = () => {
-  tween = null;
-  const dist = Math.max(size.x, size.z) * 0.5 + 6;
-  walk.enter(center.x, center.z + dist); // mulai di depan gedung
-};
-walk.controls.addEventListener('lock', () => { hint.style.display = 'block'; ui.style.display = 'none'; controls.enabled = false; });
-walk.controls.addEventListener('unlock', () => {
-  hint.style.display = 'none'; ui.style.display = 'block'; controls.enabled = true;
-  controls.target.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10));
-});
-
+window.__dbg = () => ({ cam: camera.position.toArray(), tar: orbit.target.toArray(), whole: [whole.min.toArray(), whole.max.toArray()], F: [F.min.toArray(), F.max.toArray()], meshes: root.children.length });
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (cycle) { hour = (hour + dt * 0.8) % 24; applyTime(); }
+  explode += (explodeTarget - explode) * Math.min(1, dt * 4);
+  if (Math.abs(explode - explodeTarget) > 0.001 || explodeTarget === 0) {
+    for (const x of exploded) x.o.position.copy(x.base).addScaledVector(x.off, explode);
+  }
   stepTween(dt);
-  if (walk.active) walk.update(dt); else controls.update();
+  if (walk.active) walk.update(dt); else orbit.update();
   renderer.render(scene, camera);
 });

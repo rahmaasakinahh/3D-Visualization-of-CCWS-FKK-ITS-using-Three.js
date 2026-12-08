@@ -3,20 +3,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CCWS STP ITS – Model 3D</title>
+  <title>CCWS ITS — Model 3D three.js</title>
   <style>
-    html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;background:#a9d4f5}
-    #c{width:100vw;height:100vh;display:block}
-    #ui{position:fixed;top:12px;left:12px;background:#fffd;backdrop-filter:blur(6px);padding:12px 14px;border-radius:12px;font-size:13px;max-width:230px;box-shadow:0 2px 12px #0003}
-    #ui h1{font-size:14px;margin:0 0 8px}
-    #ui label{display:block;margin:6px 0 2px}
-    #ui input[type=range]{width:100%}
-    #cams{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
-    button{border:0;background:#1d4ed8;color:#fff;border-radius:6px;padding:5px 9px;cursor:pointer}
-    button:disabled{background:#999;cursor:not-allowed}
-    #loading{position:fixed;inset:0;display:grid;place-content:center;background:#0b1226;color:#fff;gap:10px;text-align:center}
+    :root{--bg:#efede5;--card:#f8f6ef;--ink:#2c3a0f;--mut:#6b7455;--acc:#3b4a14;--chip:#ece9dc}
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,"Segoe UI",sans-serif}
+    header{padding:18px 40px 6px}
+    header h1{margin:0;font:700 22px Georgia,"Times New Roman",serif}
+    header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+    main{display:grid;grid-template-columns:1fr 400px;gap:0;margin:12px 40px 30px;background:var(--card);border-radius:10px;overflow:hidden;box-shadow:0 1px 6px #0002;height:calc(100vh - 120px);min-height:520px}
+    #stage{position:relative;display:flex;flex-direction:column;min-width:0;background:#a9d4f5}
+    #view{position:relative;flex:1;min-height:0}
+    #c{position:absolute;inset:0;width:100%;height:100%;display:block}
+    #bar-bottom{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);font-size:14px;flex-wrap:wrap}
+    #gl{margin-right:6px}
+    .seg{display:inline-flex;border-radius:4px;overflow:hidden}
+    .seg button{border:0;padding:12px 16px;background:var(--chip);color:var(--ink);cursor:pointer;font-size:15px}
+    .seg button.on{background:var(--acc);color:#fff}
+    #hint{color:var(--mut);margin-right:auto}
+    .btn{border:0;background:var(--chip);color:var(--ink);padding:12px 16px;cursor:pointer;font-size:15px;border-radius:3px}
+    aside{padding:18px 24px;overflow:auto}
+    aside h2{margin:6px 0 14px;font:400 26px Georgia,serif}
+    aside h3{margin:22px 0 8px;font:400 14px system-ui;color:var(--mut)}
+    .slider{display:flex;align-items:center;gap:14px}
+    .slider input{flex:1;accent-color:var(--acc)}
+    #clock{font:400 26px Georgia,serif;min-width:70px;text-align:right}
+    .checks{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;margin-top:20px}
+    .checks label{display:flex;align-items:center;gap:8px;font-size:16px;cursor:pointer}
+    .checks input{width:18px;height:18px;accent-color:var(--acc)}
+    .chips{display:flex;flex-wrap:wrap;gap:8px}
+    .chip{border:0;background:var(--chip);color:var(--ink);padding:12px 16px;font-size:15px;cursor:pointer;border-radius:3px}
+    .chip:hover:not(:disabled){background:#e0dcc8}
+    .chip:disabled{color:#a5a58f;cursor:not-allowed}
+    #loading{position:fixed;inset:0;z-index:9;display:grid;place-content:center;background:#0b1226;color:#fff;gap:12px;text-align:center}
     #barwrap{width:240px;height:6px;background:#fff3;border-radius:3px}
     #bar{height:100%;width:0;background:#60a5fa;border-radius:3px}
+    @media(max-width:900px){main{grid-template-columns:1fr;height:auto;margin:8px}#stage{height:62vh}header{padding:12px}}
   </style>
   <script type="importmap">
   { "imports": {
@@ -26,21 +48,39 @@
   </script>
 </head>
 <body>
-  <canvas id="c"></canvas>
+  <header>
+    <h1>CCWS STP ITS — Model 3D</h1>
+    <p>OPOP Training Center · Final Project Grafika Komputer · three.js</p>
+  </header>
   <div id="loading"><div>Memuat model CCWS…</div><div id="barwrap"><div id="bar"></div></div></div>
-  <div id="ui">
-    <h1>CCWS STP ITS</h1>
-    <div id="cams"></div>
-    <label><input type="checkbox" id="night"> Mode malam</label>
-    <label>Tinggi matahari <input type="range" id="sun" min="8" max="85" value="55"></label>
-    <label>Arah matahari <input type="range" id="az" min="-90" max="90" value="35"></label>
-    <label><input type="checkbox" id="shadow" checked> Bayangan</label>
-    <label><input type="checkbox" id="rot"> Putar otomatis</label>
-    <label><input type="checkbox" id="wire"> Wireframe</label>
-    <button id="walk" style="margin-top:8px;width:100%;background:#15803d">Mode jalan (WASD)</button>
-    <button id="interior" style="margin-top:6px;width:100%">Interior</button>
-  </div>
-  <div id="hint" style="display:none;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#000a;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px">WASD / panah = jalan · Shift = lari · mouse = menoleh · Esc = keluar</div>
+  <main>
+    <section id="stage">
+      <div id="view"><canvas id="c"></canvas></div>
+      <div id="bar-bottom">
+        <span id="gl">WebGL2 aktif</span>
+        <span class="seg"><button id="mOrbit" class="on">Orbit</button><button id="mWalk">Jalan (WASD)</button></span>
+        <span id="hint">Seret untuk memutar; Ctrl + gulir untuk zoom</span>
+        <button class="btn" id="reset">Atur ulang kamera</button>
+        <button class="btn" id="full">Layar penuh</button>
+      </div>
+    </section>
+    <aside>
+      <h2>Waktu dan cahaya</h2>
+      <div class="slider"><input type="range" id="time" min="0" max="24" step="0.05" value="16.4"><span id="clock">16:24</span></div>
+      <div class="checks">
+        <label><input type="checkbox" id="cycle"> Siklus hari</label>
+        <label><input type="checkbox" id="spin"> Putar otomatis</label>
+        <label><input type="checkbox" id="shadow" checked> Bayangan</label>
+        <label><input type="checkbox" id="tex" checked> Tekstur</label>
+        <label><input type="checkbox" id="explode"> Urai hierarki</label>
+        <label><input type="checkbox" id="roof"> Buka atap</label>
+      </div>
+      <h2 style="margin-top:34px">Sudut kamera</h2>
+      <div class="chips" id="views"></div>
+      <h3>Dalam gedung</h3>
+      <div class="chips" id="interiors"></div>
+    </aside>
+  </main>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

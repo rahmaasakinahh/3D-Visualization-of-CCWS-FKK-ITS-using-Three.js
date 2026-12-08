@@ -10,7 +10,7 @@ Kelompok: Ara, Ama, Caca
 Butuh server statis (module ES tidak bisa dibuka lewat `file://`).
 
 ```bash
-npm start          # atau: npx serve . -l 5173
+npm start          # atau: python -m http.server 5173
 # buka http://localhost:5173
 ```
 
@@ -21,10 +21,10 @@ Alternatif: `python -m http.server 5173`, atau VS Code extension *Live Server*.
 | Aspek | Implementasi |
 |---|---|
 | Modeling | Blender → `public/models/ccws_eksterior.glb` |
-| Transformasi & kamera | OrbitControls, preset kamera (depan/kiri/kanan/belakang/atas) dengan animasi halus |
-| Pencahayaan | Hemisphere + directional light (bayangan PCF soft), slider tinggi & arah matahari, mode malam + lampu portal |
-| Tekstur | Paving herringbone, rumput, kerikil, kulit pohon birch (packed texture di .glb) |
-| Ekstra | Mode jalan (WASD + mouse, tabrakan dinding, naik tangga/ramp), wireframe, auto-rotate, toggle bayangan, loading bar, slot interior |
+| Transformasi & kamera | OrbitControls, 8 sudut kamera dengan animasi halus, mode jalan WASD + mouse |
+| Pencahayaan | Slider jam (matahari mengikuti busur, langit berubah), siklus hari otomatis, bayangan, lampu menyala saat malam |
+| Tekstur | Paving herringbone, rumput, kerikil, kulit pohon birch; bisa di-toggle |
+| Ekstra | Buka atap, urai hierarki (exploded view), putar otomatis, layar penuh, slot interior |
 
 ## Struktur folder
 

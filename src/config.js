@@ -4,6 +4,10 @@ export const MODELS = {
   eksterior: { url: 'public/models/ccws_eksterior.glb' },
 };
 
+// Perbesaran gedung: x = lebar (kiri-kanan), z = kedalaman (depan-belakang). Tinggi tidak diubah.
+// Furnitur tidak ikut membesar, hanya jaraknya yang melonggar. Isi 1 untuk ukuran asli.
+export const SKALA = { x: 1.3, z: 1.4 };
+
 // Awalan nama objek (dari Blender) untuk tiap bagian bangunan
 export const PARTS = {
   fasad: ['fasad_depan__'],
@@ -25,8 +29,8 @@ export const VIEWS = [
   { id: 'atas', label: 'Dari atas' },
 ];
 
-// Kamera interior (koordinat dunia; hall x -9..9, z -3.5..3.5, ruang tambahan z < -3.5)
-export const INTERIOR_VIEWS = [
+// Kamera interior (koordinat sebelum diperbesar; hall x -9..9, z -3.5..3.5, ruang tambahan z < -3.5)
+const TITIK_INTERIOR = [
   { id: 'lobi', label: 'Lobi & papan OPOP', pos: [-0.4, 1.65, 3.0], tar: [3.8, 2.2, -3.5] },
   { id: 'kerja', label: 'Ruang kerja', pos: [-1.6, 1.7, -0.6], tar: [-6.4, 1.0, 3.0] },
   { id: 'kafe', label: 'Kafe & kasir', pos: [-1.0, 1.7, 2.0], tar: [-6.3, 1.1, -2.6] },
@@ -34,3 +38,5 @@ export const INTERIOR_VIEWS = [
   { id: 'diskusi', label: 'Ruang diskusi', pos: [2.3, 1.8, -4.1], tar: [5.4, 1.0, -7.2] },
   { id: 'tangga', label: 'Tangga', pos: [4.6, 1.7, -4.2], tar: [7.6, 1.5, -6.6] },
 ];
+const besarkan = ([x, y, z]) => [x * SKALA.x, y, z * SKALA.z];
+export const INTERIOR_VIEWS = TITIK_INTERIOR.map((v) => ({ ...v, pos: besarkan(v.pos), tar: besarkan(v.tar) }));

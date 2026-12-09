@@ -2,6 +2,7 @@
 // Koordinat sama dengan model eksterior (hall x -9..9, z -3.5..3.5; ruang tambahan di belakang, z < -3.5).
 import * as THREE from 'three';
 import { M, box, cyl, grp, rng, canvasTex, roundRectPath, plane } from './util.js';
+import { SKALA } from '../config.js';
 
 export const HALL = { x0: -9.0, x1: 9.0, z0: -3.5, z1: 3.5, plafon: 4.45 };
 export const EXT = { x0: 1.58, x1: 8.25, z0: -8.83, z1: -3.5, plafon: 3.0 };
@@ -24,7 +25,7 @@ function lantaiKayu() {
   return tex;
 }
 function bidangLantai(tex, x0, x1, z0, z1, nama) {
-  const t = tex.clone(); t.needsUpdate = true; t.repeat.set((x1 - x0) / 1.25, (z1 - z0) / 1.25);
+  const t = tex.clone(); t.needsUpdate = true; t.repeat.set((x1 - x0) * SKALA.x / 1.25, (z1 - z0) * SKALA.z / 1.25);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, metalness: 0.02 }));
   m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.012, (z0 + z1) / 2); m.receiveShadow = true; m.name = nama; m.userData.pijakan = true;
   return m;
@@ -103,11 +104,13 @@ export function buatShell() {
   g.userData.lampu = lampu;
 
   // mural OPOP di dinding balok atas bukaan, kutipan di dinding barat
-  plane(7.3, 1.55, muralOPOP(), 5.2, 3.825, HALL.z0 + 0.012, 0, g, { rough: 0.85 });
-  plane(1.9, 0.95, muralKutipan(), HALL.x0 + 0.012, 3.1, -2.45, Math.PI / 2, g, { transparent: true, rough: 0.85 });
+  // (skala dibalik pada sumbu bidangnya supaya tulisan tidak melar saat ruangan diperbesar)
+  plane(7.3, 1.55, muralOPOP(), 5.2, 3.825, HALL.z0 + 0.012, 0, g, { rough: 0.85 }).scale.x = 1 / SKALA.x;
+  plane(1.9, 0.95, muralKutipan(), HALL.x0 + 0.012, 3.1, -2.45, Math.PI / 2, g, { transparent: true, rough: 0.85 }).scale.x = 1 / SKALA.z;
 
   // origami gantung (biru, oranye, putih) di dekat papan nama
   const o = grp(6.5, 0, -2.45, 0, g);
+  o.scale.set(1 / SKALA.x, 1, 1 / SKALA.z);
   const kabel = M('#555a5e', 0.6);
   [[0.0, '#d9895f', 1.5, 0.75], [0.62, '#8fa9bb', 1.1, 0.6], [-0.62, '#f1efe9', 1.1, 0.6]].forEach(([dx, col, h, w], i) => {
     const d = origami(col, h, w); d.position.set(dx, HALL.plafon - 0.55 - h / 2 - i * 0.05, i * 0.08); o.add(d);
@@ -121,8 +124,13 @@ export function buatShell() {
 
   // alat pemadam api + tanda kecil
   const apar = grp(HALL.x0 + 0.12, 0, -1.15, 0, g);
+  apar.scale.set(1 / SKALA.x, 1, 1 / SKALA.z);
   cyl(0.065, 0.065, 0.45, 0, 0.55, 0, M('#c8211f', 0.4), apar, 14);
   cyl(0.03, 0.03, 0.1, 0, 0.83, 0, M('#222', 0.4), apar, 10);
   box(0.02, 0.5, 0.1, -0.08, 0.6, 0, M('#1a1a1a', 0.5), apar);
+
+  // seluruh kulit ruangan (dan titik lampunya) mengikuti perbesaran gedung
+  g.scale.set(SKALA.x, 1, SKALA.z);
+  for (const p of lampu) p.set(p.x * SKALA.x, p.y, p.z * SKALA.z);
   return g;
 }

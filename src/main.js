@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MODELS, PARTS, VIEWS, INTERIOR_VIEWS } from './config.js';
+import { MODELS, PARTS, VIEWS, INTERIOR_VIEWS, SKALA } from './config.js';
 import { createLighting } from './lighting.js';
 import { createWalk } from './walk.js';
 import { buatInterior } from './interior/index.js';
@@ -49,6 +49,8 @@ function loadModel(key) {
 await loadModel('eksterior');
 $('loading').remove();
 const root = groups.eksterior;
+root.scale.set(SKALA.x, 1, SKALA.z);
+root.updateMatrixWorld(true);
 
 // ---------- bounding box per bagian ----------
 function bboxOf(prefixes) {
@@ -78,7 +80,7 @@ const interior = buatInterior();
 scene.add(interior);
 root.traverse((o) => { if (o.isMesh && o.name.startsWith('interior__lantai')) o.visible = false; });
 const indoor = interior.userData.lampu.map((p) => {
-  const l = new THREE.PointLight(0xffe2b8, 8, 13, 1.5); l.position.copy(p); scene.add(l); return l;
+  const l = new THREE.PointLight(0xffe2b8, 8, 13 * SKALA.x, 1.5); l.position.copy(p); scene.add(l); return l;
 });
 
 light.setCenter(wc);
@@ -207,7 +209,8 @@ interior.traverse((o) => {
   if (!TEMBUS.test(o.name) && !o.userData.tembus) colliders.block.push(o);
   if (o.userData.pijakan) colliders.ground.push(o);
 });
-const ceilingAt = (x, z) =>
+// HALL dan EXT memakai koordinat asli, jadi posisi pemain dikembalikan dulu ke skala asli
+const ceilingAt = (wx, wz, x = wx / SKALA.x, z = wz / SKALA.z) =>
   x > EXT.x0 && x < EXT.x1 && z < EXT.z1 && z > EXT.z0 ? EXT.plafon
   : x > HALL.x0 && x < HALL.x1 && z > HALL.z0 && z < HALL.z1 ? HALL.plafon : Infinity;
 const walk = createWalk(camera, canvas, () => colliders, ceilingAt);

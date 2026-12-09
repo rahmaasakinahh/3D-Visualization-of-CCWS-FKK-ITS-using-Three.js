@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
 // Mode jalan orang pertama: WASD / panah, mouse menoleh, Shift lari, Esc keluar.
-export function createWalk(camera, dom, getColliders) {
+// getColliders() -> { block: [...], ground: [...] }
+//   block  = benda yang menghalangi jalan (dinding, furnitur)
+//   ground = permukaan yang boleh diinjak (lantai, tangga, ramp)
+// ceilingAt(x, z) -> tinggi plafon di titik itu (kepala tidak boleh menembusnya)
+export function createWalk(camera, dom, getColliders, ceilingAt = () => Infinity) {
   const controls = new PointerLockControls(camera, dom);
   const keys = {};
   const EYE = 1.6, RADIUS = 0.35, SPEED = 3.0, RUN = 2.0;
@@ -14,10 +18,33 @@ export function createWalk(camera, dom, getColliders) {
   addEventListener('keydown', (e) => (keys[e.code] = true));
   addEventListener('keyup', (e) => (keys[e.code] = false));
 
-  function blocked(from, d) {
-    ray.set(from, d.clone().normalize());
-    ray.far = RADIUS + 0.2;
-    return ray.intersectObjects(getColliders(), true).length > 0;
+  const HEIGHTS = [0.3, 0.75, 1.25]; // sinar tabrak di tiga ketinggian: kaki kursi, meja, dada
+  function blocked(pos, d, base) {
+    const dn = d.clone().normalize();
+    const { block } = getColliders();
+    for (const h of HEIGHTS) {
+      ray.set(new THREE.Vector3(pos.x, base + h, pos.z), dn);
+      ray.far = RADIUS + 0.15;
+      if (ray.intersectObjects(block, false).length) return true;
+    }
+    return false;
+  }
+
+  // satu langkah gerak: dir = arah dunia (xz), dipakai update() dan uji otomatis
+  function langkah(d, dt, lari = false) {
+    if (d.lengthSq() > 0) {
+      d = d.clone().normalize();
+      const step = SPEED * (lari ? RUN : 1) * dt;
+      const dx = new THREE.Vector3(d.x, 0, 0), dz = new THREE.Vector3(0, 0, d.z);
+      if (dx.x && !blocked(camera.position, dx, groundY)) camera.position.x += dx.x * step;
+      if (dz.z && !blocked(camera.position, dz, groundY)) camera.position.z += dz.z * step;
+    }
+    ray.set(new THREE.Vector3(camera.position.x, groundY + 1.2, camera.position.z), down);
+    ray.far = 4;
+    const hit = ray.intersectObjects(getColliders().ground, false)[0];
+    if (hit) groundY = hit.point.y;
+    const tgt = Math.min(groundY + EYE, ceilingAt(camera.position.x, camera.position.z) - 0.15);
+    camera.position.y += (tgt - camera.position.y) * Math.min(1, dt * 12);
   }
 
   function update(dt) {
@@ -29,23 +56,12 @@ export function createWalk(camera, dom, getColliders) {
     if (keys.KeyS || keys.ArrowDown) dir.sub(fwd);
     if (keys.KeyD || keys.ArrowRight) dir.add(right);
     if (keys.KeyA || keys.ArrowLeft) dir.sub(right);
-    if (dir.lengthSq() > 0) {
-      dir.normalize();
-      const chest = camera.position.clone(); chest.y = groundY + 0.9;
-      const step = SPEED * (keys.ShiftLeft ? RUN : 1) * dt;
-      const dx = new THREE.Vector3(dir.x, 0, 0), dz = new THREE.Vector3(0, 0, dir.z);
-      if (dx.x && !blocked(chest, dx)) camera.position.x += dx.x * step;
-      if (dz.z && !blocked(chest, dz)) camera.position.z += dz.z * step;
-    }
-    ray.set(new THREE.Vector3(camera.position.x, camera.position.y + 1, camera.position.z), down);
-    ray.far = 6;
-    const hit = ray.intersectObjects(getColliders(), true)[0];
-    if (hit) groundY = hit.point.y;
-    camera.position.y += (groundY + EYE - camera.position.y) * Math.min(1, dt * 12);
+    langkah(dir, dt, keys.ShiftLeft);
   }
 
   return {
-    controls, update,
+    controls, update, langkah,
+    setGround(y) { groundY = y; },
     enter(x, z) { camera.position.set(x, groundY + EYE, z); controls.lock(); },
     exit() { controls.unlock(); },
     get active() { return controls.isLocked; },

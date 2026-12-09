@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8"><title>Uji satu objek</title>
+<style>html,body{margin:0;height:100%;background:#222}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+  // pakai: test-objek.html?objek=kereta  (nama berkas di objects/, tanpa .js)
+  import { jalankanTest } from './testScene.js';
+  const nama = new URLSearchParams(location.search).get('objek') || 'kereta';
+  const mod = await import(`./objects/${nama}.js`);
+  const fn = Object.keys(mod).find((k) => k.startsWith('buat') && !k.startsWith('buatAlas')) ;
+  jalankanTest(mod[fn]());
+</script>

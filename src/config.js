@@ -1,7 +1,7 @@
-// Model yang dimuat. Interior diisi path-nya kalau sudah selesai.
+// Model eksterior yang dimuat dari Blender (.glb).
+// Interior dibuat langsung dengan kode (src/interior/), jadi tidak perlu berkas GLB terpisah.
 export const MODELS = {
   eksterior: { url: 'public/models/ccws_eksterior.glb' },
-  interior: null, // { url: 'public/models/interior/ccws_interior.glb' }
 };
 
 // Awalan nama objek (dari Blender) untuk tiap bagian bangunan
@@ -25,9 +25,12 @@ export const VIEWS = [
   { id: 'atas', label: 'Dari atas' },
 ];
 
-// Tombol interior (aktif otomatis saat model interior tersedia)
+// Kamera interior (koordinat dunia; hall x -9..9, z -3.5..3.5, ruang tambahan z < -3.5)
 export const INTERIOR_VIEWS = [
-  { id: 'lorong', label: 'Interior: lorong' },
-  { id: 'kerja', label: 'Interior: ruang kerja' },
-  { id: 'kafe', label: 'Interior: kafe' },
+  { id: 'lobi', label: 'Lobi & papan OPOP', pos: [-0.4, 1.65, 3.0], tar: [3.8, 2.2, -3.5] },
+  { id: 'kerja', label: 'Ruang kerja', pos: [-1.6, 1.7, -0.6], tar: [-6.4, 1.0, 3.0] },
+  { id: 'kafe', label: 'Kafe & kasir', pos: [-1.0, 1.7, 2.0], tar: [-6.3, 1.1, -2.6] },
+  { id: 'kereta', label: 'Kereta & domba', pos: [2.1, 1.7, 2.3], tar: [6.8, 1.3, -0.4] },
+  { id: 'diskusi', label: 'Ruang diskusi', pos: [2.3, 1.8, -4.1], tar: [5.4, 1.0, -7.2] },
+  { id: 'tangga', label: 'Tangga', pos: [4.6, 1.7, -4.2], tar: [7.6, 1.5, -6.6] },
 ];

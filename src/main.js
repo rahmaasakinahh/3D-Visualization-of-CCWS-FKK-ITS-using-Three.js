@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MODELS, PARTS, VIEWS, INTERIOR_VIEWS } from './config.js';
 import { createLighting } from './lighting.js';
 import { createWalk } from './walk.js';
+import { buatInterior } from './interior/index.js';
+import { HALL, EXT } from './interior/shell.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -71,6 +73,14 @@ ground.position.set(wc.x, whole.min.y - 0.05, wc.z);
 ground.receiveShadow = true;
 scene.add(ground);
 
+// interior (dibuat dengan kode) + lantai eksterior bawaan disembunyikan supaya tidak tumpang tindih
+const interior = buatInterior();
+scene.add(interior);
+root.traverse((o) => { if (o.isMesh && o.name.startsWith('interior__lantai')) o.visible = false; });
+const indoor = interior.userData.lampu.map((p) => {
+  const l = new THREE.PointLight(0xffe2b8, 8, 13, 1.5); l.position.copy(p); scene.add(l); return l;
+});
+
 light.setCenter(wc);
 if (B.fasad) light.addLamp(new THREE.Vector3(portalX, 3.2, frontZ + 1.2));
 if (B.kanopi) light.addLamp(B.kanopi.getCenter(new THREE.Vector3()).setY(3));
@@ -78,6 +88,8 @@ if (B.kanopi) light.addLamp(B.kanopi.getCenter(new THREE.Vector3()).setY(3));
 // ---------- tampilan kamera ----------
 function viewFor(id) {
   const T = (x, y, z) => new THREE.Vector3(x, y, z);
+  const iv = INTERIOR_VIEWS.find((v) => v.id === id);
+  if (iv) return [T(...iv.pos), T(...iv.tar)];
   const side = (bb) => (bb ? Math.sign(bb.getCenter(new THREE.Vector3()).x - fc.x) || -1 : -1);
   switch (id) {
     case 'kiri': return [T(fc.x - fw * 0.95, 3.6, frontZ + fw * 0.4), T(fc.x + fw * 0.1, 2, frontZ - 1)];
@@ -96,8 +108,12 @@ function viewFor(id) {
 }
 let tween = null;
 function goTo(id) {
-  if (walk.active) walk.exit();
   const [pos, tar] = viewFor(id);
+  if (walk.active && INTERIOR_VIEWS.some((v) => v.id === id)) {
+    // sedang mode jalan: pindahkan pemain ke titik itu dan hadapkan ke sasaran
+    walk.setGround(0); camera.position.set(pos.x, 1.6, pos.z); camera.lookAt(tar.x, 1.5, tar.z); return;
+  }
+  if (walk.active) walk.exit();
   tween = { t: 0, p0: camera.position.clone(), p1: pos, t0: orbit.target.clone(), t1: tar };
 }
 function stepTween(dt) {
@@ -120,15 +136,18 @@ VIEWS.forEach((v) => {
 const intBox = $('interiors');
 INTERIOR_VIEWS.forEach((v) => {
   const b = document.createElement('button');
-  b.className = 'chip'; b.textContent = v.label;
-  b.disabled = !MODELS.interior; b.title = MODELS.interior ? '' : 'Interior belum dibuat';
+  b.className = 'chip'; b.textContent = v.label; b.onclick = () => goTo(v.id);
   intBox.append(b);
 });
 
 // ---------- UI: waktu & cahaya ----------
 let hour = 16.4;
 function fmt(h) { const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
-function applyTime() { $('time').value = hour; $('clock').textContent = fmt(hour); light.setTime(hour); }
+function applyTime() {
+  $('time').value = hour; $('clock').textContent = fmt(hour);
+  const { dayAmt } = light.setTime(hour);
+  indoor.forEach((l) => (l.intensity = 8 + 16 * (1 - dayAmt)));
+}
 $('time').oninput = (e) => { hour = +e.target.value; applyTime(); };
 applyTime();
 let cycle = false;
@@ -152,6 +171,7 @@ $('tex').onchange = (e) => {
 // buka atap
 $('roof').onchange = (e) => {
   root.traverse((o) => { if (o.isMesh && PARTS.atap.some((p) => o.name.startsWith(p))) o.visible = !e.target.checked; });
+  interior.traverse((o) => { if (o.name.startsWith('langit_langit')) o.visible = !e.target.checked; });
 };
 
 // urai hierarki (exploded view): tiap kelompok bergeser ke arahnya sendiri
@@ -173,7 +193,24 @@ let explode = 0, explodeTarget = 0;
 $('explode').onchange = (e) => (explodeTarget = e.target.checked ? 1 : 0);
 
 // mode orbit / jalan
-const walk = createWalk(camera, canvas, () => [root].filter((g) => g.visible));
+// Penghalang: semua mesh kecuali atap, plafon, dan kaca/gagang pintu (supaya pintu bisa dilewati).
+// Pijakan: lantai eksterior, lantai interior, dan tangga.
+const TEMBUS = /^(atap_|langit_langit|fasad_depan__kaca_0779|fasad_depan__kusen_vertikal_0784|fasad_depan__gagang|dinding_samping_kiri__(kaca_0998|gagang))/;
+const colliders = { block: [], ground: [] };
+root.traverse((o) => {
+  if (!o.isMesh) return;
+  if (!TEMBUS.test(o.name)) colliders.block.push(o);
+  if (/^(interior__lantai|lantai|teras|tangga_|ramp_|podium|paving)/.test(o.name)) colliders.ground.push(o);
+});
+interior.traverse((o) => {
+  if (!o.isMesh) return;
+  if (!TEMBUS.test(o.name) && !o.userData.tembus) colliders.block.push(o);
+  if (o.userData.pijakan) colliders.ground.push(o);
+});
+const ceilingAt = (x, z) =>
+  x > EXT.x0 && x < EXT.x1 && z < EXT.z1 && z > EXT.z0 ? EXT.plafon
+  : x > HALL.x0 && x < HALL.x1 && z > HALL.z0 && z < HALL.z1 ? HALL.plafon : Infinity;
+const walk = createWalk(camera, canvas, () => colliders, ceilingAt);
 const hint = $('hint');
 function setMode(m) {
   $('mOrbit').classList.toggle('on', m === 'orbit');
@@ -201,6 +238,8 @@ new ResizeObserver(resize).observe($('view'));
 addEventListener('resize', resize);
 resize();
 
+window.__colliders = colliders; window.__walk = walk; window.__cam = camera;
+window.__jump = (id) => { const [p, t] = viewFor(id); tween = null; camera.position.copy(p); orbit.target.copy(t); orbit.update(); };
 window.__dbg = () => ({ cam: camera.position.toArray(), tar: orbit.target.toArray(), whole: [whole.min.toArray(), whole.max.toArray()], F: [F.min.toArray(), F.max.toArray()], meshes: root.children.length });
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {

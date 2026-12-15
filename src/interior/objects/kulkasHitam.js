@@ -1,5 +1,5 @@
-// Kulkas hitam dua pintu (freezer atas, kulkas bawah) dengan pegangan krom. Menghadap +z.
-import { M, rbox, box, cyl, grp, C } from '../util.js';
+// kulkas hitam dua pintu (freezer atas, kulkas bawah) dengan pegangan krom. menghadap +z.
+import { M, rbox, box, cyl, grp, C, canvasTex, plane } from '../util.js';
 
 export function buatKulkasHitam() {
   const g = grp();
@@ -13,5 +13,8 @@ export function buatKulkasHitam() {
   cyl(0.011, 0.011, 0.32, W / 2 - 0.05, H * 0.8, D / 2 + 0.03, krom, g, 8);  // pegangan atas
   cyl(0.011, 0.011, 0.5, W / 2 - 0.05, H * 0.36, D / 2 + 0.03, krom, g, 8);  // pegangan bawah
   box(0.2, 0.008, 0.002, -0.1, H * 0.93, D / 2 + 0.003, M(0x40464b, 0.4), g);// strip panel
+  // kertas daftar pada dua pintu kulkas seperti foto
+  const kertas=canvasTex(180,270,(c,w,h)=>{c.fillStyle='#f1f0eb';c.fillRect(0,0,w,h);c.strokeStyle='#777';c.strokeRect(9,9,w-18,h-18);for(let i=0;i<13;i++){c.fillStyle='#686868';c.fillRect(20,25+i*17,80+(i%4)*13,2);c.fillRect(143,25+i*17,17,2);}});
+  for(const y of [.48,1.11])plane(.17,.25,kertas,-.11,y,D/2+.009,0,g);
   return g;
 }

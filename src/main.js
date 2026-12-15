@@ -6,6 +6,11 @@ import { createLighting } from './lighting.js';
 import { createWalk } from './walk.js';
 import { buatInterior } from './interior/index.js';
 import { HALL, EXT } from './interior/shell.js';
+import { tambahRumput } from './exterior/grass.js';
+import { tambahVegetasi } from './exterior/vegetation.js';
+import { tambahKendaraan } from './exterior/vehicles.js';
+import { rapikanKanopi, rapikanTiang, samakanGenteng, rapikanPlanter, rapikanTanahPalem, rapikanSambunganDinding, rapikanDindingMural } from './exterior/architecture.js';
+import { updateAngin } from './exterior/wind.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -50,6 +55,13 @@ await loadModel('eksterior');
 $('loading').remove();
 const root = groups.eksterior;
 root.scale.set(SKALA.x, 1, SKALA.z);
+rapikanKanopi(root);
+rapikanTiang(root);
+samakanGenteng(root);
+rapikanPlanter(root);
+rapikanTanahPalem(root);
+rapikanSambunganDinding(root);
+rapikanDindingMural(root);
 root.updateMatrixWorld(true);
 
 // ---------- bounding box per bagian ----------
@@ -71,9 +83,15 @@ const portalX = B.portal ? B.portal.getCenter(new THREE.Vector3()).x : fc.x;
 // tanah luas di sekeliling model
 const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64), new THREE.MeshStandardMaterial({ color: 0x739c55, roughness: 1 }));
 ground.rotation.x = -Math.PI / 2;
-ground.position.set(wc.x, whole.min.y - 0.05, wc.z);
+ground.position.set(wc.x, -0.40, wc.z);
 ground.receiveShadow = true;
 scene.add(ground);
+// tambahkan rumput di luar batas paving depan, bukan di jalur kendaraan
+const rumput = tambahRumput(scene, ground, bboxOf(['halaman__paving', 'parkir_mobil__lahan_paving']), root);
+// vegetasi pengganti dan kendaraan parkir dibuat dalam kelompok terpisah
+const vegetasi = tambahVegetasi(root,scene,SKALA);
+const kendaraan = tambahKendaraan(scene,SKALA);
+scene.updateMatrixWorld(true);
 
 // interior (dibuat dengan kode) + lantai eksterior bawaan disembunyikan supaya tidak tumpang tindih
 const interior = buatInterior();
@@ -128,7 +146,7 @@ function stepTween(dt) {
 }
 { const [p, t] = viewFor('awal'); camera.position.copy(p); orbit.target.copy(t); }
 
-// ---------- UI: tombol ----------
+// ---------- ui: tombol ----------
 const viewBox = $('views');
 VIEWS.forEach((v) => {
   const b = document.createElement('button');
@@ -142,7 +160,7 @@ INTERIOR_VIEWS.forEach((v) => {
   intBox.append(b);
 });
 
-// ---------- UI: waktu & cahaya ----------
+// ---------- ui: waktu & cahaya ----------
 let hour = 16.4;
 function fmt(h) { const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
 function applyTime() {
@@ -160,7 +178,7 @@ $('spin').onchange = (e) => (orbit.autoRotate = e.target.checked);
 // tekstur on/off
 const texStore = new Map();
 $('tex').onchange = (e) => {
-  root.traverse((o) => {
+  scene.traverse((o) => {
     if (!o.isMesh) return;
     for (const m of [].concat(o.material)) {
       if (!texStore.has(m)) texStore.set(m, m.map);
@@ -191,25 +209,29 @@ root.traverse((o) => {
   const hit = EXPLODE.find(([re]) => re.test(o.name));
   if (hit) exploded.push({ o, base: o.position.clone(), off: new THREE.Vector3(...hit[1]) });
 });
+// pohon baru ikut exploded view; perpindahan dilakukan pada group, bukan tiap helai daun
+exploded.push({ o: vegetasi.group, base: vegetasi.group.position.clone(), off: new THREE.Vector3(0,0,-10) });
+exploded.push({ o: vegetasi.potGroup, base: vegetasi.potGroup.position.clone(), off: new THREE.Vector3(0,-2.5,4*SKALA.z) });
+exploded.push({ o: rumput.frontGroup, base: rumput.frontGroup.position.clone(), off: new THREE.Vector3(0,-2.5,4*SKALA.z) });
 let explode = 0, explodeTarget = 0;
 $('explode').onchange = (e) => (explodeTarget = e.target.checked ? 1 : 0);
 
 // mode orbit / jalan
-// Penghalang: semua mesh kecuali atap, plafon, dan kaca/gagang pintu (supaya pintu bisa dilewati).
-// Pijakan: lantai eksterior, lantai interior, dan tangga.
+// penghalang: semua mesh kecuali atap, plafon, dan kaca/gagang pintu (supaya pintu bisa dilewati).
+// pijakan: lantai eksterior, lantai interior, dan tangga.
 const TEMBUS = /^(atap_|langit_langit|fasad_depan__kaca_0779|fasad_depan__kusen_vertikal_0784|fasad_depan__gagang|dinding_samping_kiri__(kaca_0998|gagang))/;
-const colliders = { block: [], ground: [] };
+const colliders = { block: [...vegetasi.colliders,...kendaraan.colliders], ground: [ground] };
 root.traverse((o) => {
   if (!o.isMesh) return;
   if (!TEMBUS.test(o.name)) colliders.block.push(o);
-  if (/^(interior__lantai|lantai|teras|tangga_|ramp_|podium|paving)/.test(o.name)) colliders.ground.push(o);
+  if (/^(interior__lantai|lantai|teras|tangga_|ramp_|podium|paving|halaman__paving|parkir_mobil__lahan|parkir_motor__lantai|kanopi_samping__lantai)/.test(o.name)) colliders.ground.push(o);
 });
 interior.traverse((o) => {
   if (!o.isMesh) return;
   if (!TEMBUS.test(o.name) && !o.userData.tembus) colliders.block.push(o);
   if (o.userData.pijakan) colliders.ground.push(o);
 });
-// HALL dan EXT memakai koordinat asli, jadi posisi pemain dikembalikan dulu ke skala asli
+// hall dan ext memakai koordinat asli, jadi posisi pemain dikembalikan dulu ke skala asli
 const ceilingAt = (wx, wz, x = wx / SKALA.x, z = wz / SKALA.z) =>
   x > EXT.x0 && x < EXT.x1 && z < EXT.z1 && z > EXT.z0 ? EXT.plafon
   : x > HALL.x0 && x < HALL.x1 && z > HALL.z0 && z < HALL.z1 ? HALL.plafon : Infinity;
@@ -252,6 +274,7 @@ renderer.setAnimationLoop(() => {
   if (Math.abs(explode - explodeTarget) > 0.001 || explodeTarget === 0) {
     for (const x of exploded) x.o.position.copy(x.base).addScaledVector(x.off, explode);
   }
+  updateAngin(clock.elapsedTime);
   stepTween(dt);
   if (walk.active) walk.update(dt); else orbit.update();
   renderer.render(scene, camera);

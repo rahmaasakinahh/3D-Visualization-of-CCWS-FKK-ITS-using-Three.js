@@ -1,5 +1,5 @@
-// Merakit interior CCWS / OPOP Training Center dari modul objek.
-// Posisi dan ukuran diperkirakan dari foto lokasi; sumbu mengikuti model eksterior (lihat shell.js).
+// merakit interior ccws / opop training center dari modul objek.
+// posisi dan ukuran diperkirakan dari foto lokasi; sumbu mengikuti model eksterior (lihat shell.js).
 import * as THREE from 'three';
 import { buatShell, HALL, EXT } from './shell.js';
 import { SKALA } from '../config.js';
@@ -16,6 +16,7 @@ import { buatPajanganDomba } from './objects/domba.js';
 import { buatKereta } from './objects/kereta.js';
 import { buatTangga } from './objects/tangga.js';
 import { buatCounter } from './objects/counter.js';
+import { buatLemari } from './objects/detailBangunan.js';
 
 export function buatInterior() {
   const root = new THREE.Group();
@@ -23,8 +24,8 @@ export function buatInterior() {
   const shell = buatShell();
   root.add(shell);
 
-  // Ukuran furnitur tetap; yang bergeser hanya "jangkar"-nya (jx, jz) mengikuti perbesaran ruangan.
-  // Jangkar = dinding untuk benda yang menempel dinding, atau pusat kelompok supaya meja & kursi tetap rapat.
+  // ukuran furnitur tetap; yang bergeser hanya "jangkar"-nya (jx, jz) mengikuti perbesaran ruangan.
+  // jangkar = dinding untuk benda yang menempel dinding, atau pusat kelompok supaya meja & kursi tetap rapat.
   const taruh = (obj, x, z, rotY = 0, [jx, jz] = [x, z]) => {
     obj.position.set(x + jx * (SKALA.x - 1), 0, z + jz * (SKALA.z - 1)); obj.rotation.y = rotY; root.add(obj); return obj;
   };
@@ -32,47 +33,61 @@ export function buatInterior() {
 
   // --- meja kerja bersekat di depan jendela, menghadap kaca depan ---
   for (let i = 0; i < 4; i++) {
-    const x = -6.55 + i * 1.18;
+    const x = -6.55 + i * 1.18 / SKALA.x;
     taruh(buatMeja(1.1, 0.75, 0.76, { partisi: true }), x, 2.93, Math.PI, [x, HALL.z1]);
-    taruh(buatKursiPutar(i % 2 ? HITAM : PINK), x + (i % 2 ? 0.05 : -0.04), 2.1, (i - 1.5) * 0.12, [x, HALL.z1]);
+    taruh(buatKursiPutar(i === 0 ? HITAM : PINK), x + (i % 2 ? 0.05 : -0.04), 2.1, (i - 1.5) * 0.12, [x, HALL.z1]);
   }
   // --- meja tinggi + kursi tinggi (kanan pintu masuk) ---
   for (const x of [2.5, 4.9]) {
     taruh(buatMejaTinggi(2.2, 0.5, 1.05), x, 3.05, 0, [x, HALL.z1]);
-    for (const dx of [-0.65, 0, 0.65]) taruh(buatKursiTinggi(), x + dx, 2.5, (dx) * 0.2, [x, HALL.z1]);
+    // kursi tinggi menghadap meja di depan jendela
+    for (const dx of (x < 3 ? [-0.55] : [-0.5, 0.5])) taruh(buatKursiTinggi(), x + dx, 2.5, 0, [x, HALL.z1]);
   }
-  // --- tiga kelompok meja diskusi ---
-  [-5.4, -2.9, -0.4].forEach((x, i) => {
-    taruh(buatMejaGabung(0.73), x, 0.05, 0, [x, 0.05]);
-    for (const dx of [-0.42, 0.42]) {
-      taruh(buatKursiPutar(i === 1 ? ABU : PINK), x + dx, -0.95, 0.06 * dx, [x, 0.05]);
-      taruh(buatKursiPutar(i === 2 ? PINK : HITAM), x + dx, 1.05, Math.PI, [x, 0.05]);
-    }
-  });
-  // --- sudut santai: sofa hitam dekat pintu barat + meja kaca ---
-  taruh(buatSofaPersegiPanjang(2), -8.35, 2.15, Math.PI / 2, [HALL.x0, 2.15]);
-  taruh(buatMejaKaca(0.9, 0.5, 0.42), -7.35, 2.15, Math.PI / 2, [HALL.x0, 2.15]);
-  // sofa bersandar pada sekat berlis
-  taruh(buatSofaPersegiPanjang(2), 1.2, -2.2, -Math.PI / 2, [1.72, -2.2]);
-  taruh(buatSofaPersegi(0.85), 1.2, -0.75, -Math.PI / 2, [1.72, -0.75]);
+  // tiga kelompok meja diskusi sesuai foto ruang utama
+  for (const x of [-5.4, -2.9, -0.4]) taruh(buatMejaGabung(0.73), x, 0.05);
+  // meja dekat pintu samping kosong, meja tengah berkursi hitam
+  taruh(buatKursiPutar(HITAM), -2.9 + 1.16, 0.05, -Math.PI / 2, [-2.9, 0.05]);
+  // meja dekat pajangan domba dengan kursi kuning dan hitam berhadapan
+  taruh(buatKursiPutar(KUNING), -0.4 - 1.16, 0.05, Math.PI / 2, [-0.4, 0.05]);
+  taruh(buatKursiPutar(HITAM), -0.4 + 1.16, 0.05, -Math.PI / 2, [-0.4, 0.05]);
+  // sofa kain cokelat menghadap ke dalam ruangan, bersandar dekat jendela depan
+  taruh(buatSofaPersegiPanjang(2, '#796461', true), -8.05, 2.86, Math.PI, [HALL.x0, HALL.z1]);
+  taruh(buatMejaKaca(1.35, 0.65, 0.42), -8.05, 1.87, Math.PI, [HALL.x0, HALL.z1]);
+  // dua meja berpartisi di depan sekat opop; kursi menghadap sekat
+  for (const [x, col] of [[4.75, KUNING], [5.85, HITAM]]) {
+    taruh(buatMeja(1.04, 0.72, 0.76, { partisi: true }), x, -2.96, 0, [5.3, HALL.z0]);
+    taruh(buatKursiPutar(col), x, -2.05, Math.PI, [5.3, HALL.z0]);
+  }
+  // sofa hitam di sisi belakang sekat, menghadap ruang diskusi
+  taruh(buatSofaPersegiPanjang(2), 5.48, -4.02, Math.PI, [5.3, HALL.z0]);
+  taruh(buatSofaPersegi(0.85), 4.06, -4.02, Math.PI, [5.3, HALL.z0]);
   // --- kafe di dinding belakang ---
   taruh(buatKulkasKaca(), -8.45, -3.17, 0, [HALL.x0, HALL.z0]);
   taruh(buatKulkasHitam(), -7.65, -3.2, 0, [HALL.x0, HALL.z0]);
-  taruh(buatCounter(3.4), -6.0, -1.9);
+  // dua meja kasir terpisah dengan celah kursi kuning seperti foto
+  taruh(buatCounter(2.25), -6.85, -1.9);
+  taruh(buatCounter(1.20), -4.35, -1.9);
+  taruh(buatKursiPutar(KUNING), -5.45, -1.95, Math.PI / 2);
   taruh(buatGerobak(), -2.9, -2.65, 0.12, [-2.9, HALL.z0]);
   taruh(buatBannerX(), -1.75, -1.85, 0.25);
   // --- pajangan domba di rumput sintetis ---
-  taruh(buatPajanganDomba(), 3.6, 0.25, 0.15);
+  taruh(buatPajanganDomba(), 3.6, 0.25, 0);
   // --- maket kereta di sisi timur ---
   taruh(buatKereta(), 7.1, -0.2, -Math.PI / 2, [HALL.x1, -0.2]);
+  // lemari putih di sisi dekat jendela depan
+  taruh(buatLemari(), 6.0, 2.65, -Math.PI/2, [6.0,HALL.z1]);
 
   // --- ruang tambahan: meja panjang, kursi kuning/hitam, sofa di dinding belakang, tangga ---
   taruh(buatMejaPanjang(3.6, 1.2, 0.74), 4.2, -6.4);
-  [3.0, 4.2, 5.4].forEach((x, i) => {
-    taruh(buatKursiPutar(i === 1 ? HITAM : KUNING), x, -5.45, Math.PI, [4.2, -6.4]);
-    taruh(buatKursiPutar(i === 0 ? ABU : (i === 1 ? KUNING : HITAM)), x, -7.35, 0, [4.2, -6.4]);
+  // delapan kursi di meja diskusi, lima di sisi depan dan tiga di sisi belakang
+  [2.38, 3.29, 4.2, 5.11, 6.02].forEach((x, i) => {
+    taruh(buatKursiPutar([ABU, KUNING, KUNING, HITAM, ABU][i]), x, -5.45, Math.PI, [4.2, -6.4]);
   });
-  for (const x of [2.05, 2.95, 3.85, 5.9]) taruh(buatSofaPersegi(0.85), x, -8.45, 0, [x, EXT.z0]);
+  [3.0, 4.2, 5.4].forEach((x, i) => {
+    taruh(buatKursiPutar([PINK, HITAM, ABU][i]), x, -7.35, 0, [4.2, -6.4]);
+  });
+  // empat sofa tunggal berjajar di dinding ruang diskusi, di bawah mural
+  for (const z of [-4.75, -5.45, -6.15, -6.85]) taruh(buatSofaPersegi(0.85), 2.03, z, Math.PI / 2, [EXT.x0, z]);
   taruh(buatTangga(), 7.65, -3.85, 0, [EXT.x1, HALL.z0]);
 
   root.userData.lampu = shell.userData.lampu;

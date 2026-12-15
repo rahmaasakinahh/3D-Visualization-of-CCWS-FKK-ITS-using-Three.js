@@ -1,4 +1,4 @@
-// Sofa satu dudukan (armchair) kulit hitam berkaki logam ramping. Menghadap +z.
+// sofa satu dudukan (armchair) kulit hitam berkaki logam ramping. menghadap +z.
 import { M, rbox, box, grp, C } from '../util.js';
 
 export function buatSofaPersegi(w = 0.85) {
@@ -11,6 +11,11 @@ export function buatSofaPersegi(w = 0.85) {
   for (const sx of [-1, 1]) {
     rbox(0.14, 0.34, d, 0.05, sx * (w / 2 - 0.07), 0.46, 0, kulit, g); // lengan
     for (const sz of [-1, 1]) box(0.03, 0.22, 0.03, sx * (w / 2 - 0.08), 0.11, sz * (d / 2 - 0.07), krom, g);
+  }
+  for(const sx of [-1,1]) {
+    box(.026,.035,d-.10,sx*(w/2-.018),.26,0,krom,g);
+    box(.026,.035,d-.10,sx*(w/2-.018),.60,0,krom,g);
+    for(const sz of [-1,1])box(.026,.36,.028,sx*(w/2-.018),.43,sz*(d/2-.055),krom,g);
   }
   rbox(w, 0.08, d, 0.02, 0, 0.26, 0, kulit, g);                       // rangka bawah
   return g;

@@ -1,4 +1,4 @@
-// Kulkas minuman berpintu kaca dengan rak berisi botol dan lampu panel di atas. Menghadap +z.
+// kulkas minuman berpintu kaca dengan rak berisi botol dan lampu panel di atas. menghadap +z.
 import * as THREE from 'three';
 import { M, box, cyl, rbox, grp, rng, canvasTex, plane, roundRectPath, C } from '../util.js';
 
@@ -24,7 +24,12 @@ export function buatKulkasKaca() {
     box(W - 0.08, 0.015, D - 0.1, 0, y, 0, krom, g);
     for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) {
       const c = warna[Math.floor(r() * warna.length)];
-      cyl(0.03, 0.03, 0.17, -0.25 + i * 0.1, y + 0.095, -0.1 + j * 0.15, M(c, 0.35), g, 10);
+      const x=-.25+i*.1,z=-.1+j*.15;
+      const botol=M(s===1?'#d7ccaa':c,.37);
+      cyl(.028,.031,.13,x,y+.077,z,botol,g,10);
+      cyl(.015,.026,.028,x,y+.153,z,botol,g,10);
+      cyl(.013,.013,.023,x,y+.177,z,M(s===1?'#e4e6dc':'#d6d8ce',.6),g,10);
+      cyl(.030,.030,.055,x,y+.085,z,M(c,.65),g,10);
     }
   }
   // pintu kaca berbingkai hitam + pegangan
@@ -40,9 +45,8 @@ export function buatKulkasKaca() {
 
   // kotak lampu di atas (menyala)
   const tex = canvasTex(512, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#f7f7f2'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#1e6bb8'; ctx.font = 'bold 64px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('MINUMAN DINGIN', w / 2, h / 2);
+    const grad=ctx.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#244d9b');grad.addColorStop(1,'#65b7df');ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#fff';ctx.font='bold 40px Arial';ctx.textAlign='center';ctx.fillText('GEA',65,55);ctx.font='italic bold 30px Arial';ctx.fillText('LIGHT UP YOUR DAY',310,75);
   });
   plane(W - 0.04, 0.16, tex, 0, H - 0.1, D / 2 + 0.012, 0, g, { emissive: 0.6 });
   return g;

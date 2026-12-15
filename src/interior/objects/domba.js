@@ -1,5 +1,5 @@
-// Pajangan domba: panel putih berprofil domba (tepi wol bergelombang), kaki, dan tiga panel silang,
-// di atas alas rumput sintetis. Profil dari studi objek tim. Menghadap -x (kepala di kiri).
+// pajangan domba: panel putih berprofil domba (tepi wol bergelombang), kaki, dan tiga panel silang,
+// di atas alas rumput sintetis. profil dari studi objek tim. menghadap -x (kepala di kiri).
 import * as THREE from 'three';
 import { M, box, grp, panel, canvasTex, rng } from '../util.js';
 
@@ -45,7 +45,7 @@ export function buatDomba() {
   return g;
 }
 
-// Alas rumput sintetis berumput kecil-kecil
+// alas rumput sintetis berumput kecil-kecil
 export function buatAlasRumput(w = 2.5, d = 1.1) {
   const tex = canvasTex(256, 256, (ctx, W, H) => {
     ctx.fillStyle = '#5f7a3f'; ctx.fillRect(0, 0, W, H);
@@ -60,11 +60,25 @@ export function buatAlasRumput(w = 2.5, d = 1.1) {
   return box(w, 0.04, d, 0, 0.02, 0, new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }), null);
 }
 
-// Satu set pajangan: alas rumput + dua domba (satu kecil)
-export function buatPajanganDomba() {
-  const g = grp();
-  const alas = buatAlasRumput(1.7, 1.0); g.add(alas);
-  const a = buatDomba(); a.scale.setScalar(0.58); a.position.set(0.15, 0.04, -0.05); g.add(a);
-  const b = buatDomba(); b.scale.setScalar(0.42); b.position.set(-0.45, 0.04, 0.25); b.rotation.y = 0.6; g.add(b);
-  return g;
+// siluet kambing halus tanpa tepi wol, dengan panel sambungan seperti pajangan asli
+function buatKambing(){
+ const g=grp(),mat=M('#f6f4e9',.82),s=new THREE.Shape();
+ s.moveTo(-.72,.92);s.quadraticCurveTo(-.85,1.12,-1.06,1.11);s.quadraticCurveTo(-1.25,1.17,-1.08,1.31);s.quadraticCurveTo(-.92,1.50,-.72,1.42);s.quadraticCurveTo(-.49,1.59,-.56,1.40);s.quadraticCurveTo(-.43,1.26,-.39,1.06);s.quadraticCurveTo(.15,1.04,.68,1.09);s.quadraticCurveTo(.85,1.13,.82,.86);s.quadraticCurveTo(.74,.48,.54,.49);s.lineTo(-.40,.49);s.quadraticCurveTo(-.62,.57,-.72,.92);s.closePath();
+ panel(s,.025,mat,0,0,0,g);
+ for(const z of [-.19,.19]){const side=new THREE.Shape();side.moveTo(-.70,.78);side.quadraticCurveTo(0,.88,.73,.78);side.quadraticCurveTo(.86,.68,.62,.52);side.quadraticCurveTo(0,.39,-.64,.54);side.quadraticCurveTo(-.84,.65,-.70,.78);side.closePath();panel(side,.025,mat,0,0,z,g);for(const x of [-.48,.48])panel(kaki(x),.025,mat,0,0,z,g);}
+ for(const x of [-.48,.48]){const b=panel(wol(.24,.24,1),.025,mat,x,.63,0,g);b.rotation.y=Math.PI/2;}
+ return g;
+}
+// alas berpola bertingkat dengan sudut melengkung, dua domba dan dua kambing
+export function buatPajanganDomba(){
+ const g=grp(), w=2.65,d=1.85,shape=new THREE.Shape();
+ const pts=[[-1.32,-.68],[-1.02,-.68],[-1.02,-.92],[1.08,-.92],[1.08,-.60],[1.32,-.60],[1.32,.68],[1.00,.68],[1.00,.92],[-1.08,.92],[-1.08,.62],[-1.32,.62]];
+ const v=i=>new THREE.Vector2(...pts[(i+pts.length)%pts.length]);
+ for(let i=0;i<pts.length;i++){const a=v(i),prev=v(i-1),next=v(i+1),from=a.clone().lerp(prev,.085/a.distanceTo(prev)),to=a.clone().lerp(next,.085/a.distanceTo(next));if(i===0)shape.moveTo(from.x,from.y);else shape.lineTo(from.x,from.y);shape.quadraticCurveTo(a.x,a.y,to.x,to.y);}shape.closePath();
+ const base=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.055,bevelEnabled:false}),M('#d5d5cd',.8));base.rotation.x=-Math.PI/2;base.castShadow=base.receiveShadow=true;g.add(base);
+ const tex=buatAlasRumput(w,d).material.map;tex.repeat.set(1,1);
+ const geo=new THREE.ShapeGeometry(shape);const a=geo.attributes.position,uv=geo.attributes.uv;for(let i=0;i<a.count;i++)uv.setXY(i,(a.getX(i)/w+.5)*4.5,(a.getY(i)/d+.5)*3.2);
+ const turf=new THREE.Mesh(geo,M(0xffffff,1,{map:tex}));turf.rotation.x=-Math.PI/2;turf.position.y=.058;turf.receiveShadow=true;g.add(turf);
+ for(const [fn,x,z,scale,rot] of [[buatDomba,-.39,.32,.52,.05],[buatDomba,.36,-.48,.46,.10],[buatKambing,-.91,-.34,.34,-.10],[buatKambing,.93,.35,.34,Math.PI]]){const animal=fn();animal.scale.setScalar(scale);animal.position.set(x,.06,z);animal.rotation.y=rot;g.add(animal);}
+ return g;
 }

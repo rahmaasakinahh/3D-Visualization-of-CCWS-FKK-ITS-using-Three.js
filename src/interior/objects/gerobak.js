@@ -1,35 +1,26 @@
-// Gerobak kopi kayu jati beratap pelana, beroda. Menghadap +z.
-import * as THREE from 'three';
-import { M, box, rbox, cyl, grp, canvasTex, plane, C } from '../util.js';
-
-export function buatGerobak() {
-  const g = grp();
-  const kayu = M(C.kayu, 0.55), kayuGelap = M(0x7a4520, 0.6), putih = M(0xf2f1ec, 0.5);
-  const hitam = M(C.hitam, 0.6);
-  const W = 1.12, D = 0.62;
-  // bawah: lemari kayu + roda
-  rbox(W, 0.85, D, 0.015, 0, 0.55, 0, kayu, g);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const r = cyl(0.07, 0.07, 0.04, sx * (W / 2 - 0.08), 0.07, sz * (D / 2 - 0.08), hitam, g, 14);
-    r.rotation.z = Math.PI / 2;
-  }
-  box(W + 0.04, 0.04, D + 0.04, 0, 0.99, 0, kayuGelap, g);                  // papan meja
-  // panel depan lemari dengan bingkai foto kecil
-  const tex = canvasTex(512, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#b06a34'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#e8d9c0';
-    for (let i = 0; i < 4; i++) { ctx.fillRect(40 + i * 118, 70, 90, 110); ctx.fillStyle = '#6b4a2b'; ctx.fillRect(48 + i * 118, 78, 74, 94); ctx.fillStyle = '#e8d9c0'; }
-  });
-  plane(W - 0.1, 0.5, tex, 0, 0.58, D / 2 + 0.005, 0, g);
-  // atas: empat tiang, papan putih, atap pelana
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.05, 0.95, 0.05, sx * (W / 2 - 0.03), 1.49, sz * (D / 2 - 0.03), kayu, g);
-  box(W - 0.06, 0.6, 0.02, 0, 1.62, -D / 2 + 0.03, putih, g);              // papan putih belakang
-  box(W - 0.06, 0.4, 0.02, 0, 1.3, D / 2 - 0.03, putih, g);                // papan putih depan bawah
-  box(W + 0.04, 0.05, D + 0.04, 0, 1.96, 0, kayuGelap, g);
-  for (const s of [-1, 1]) {
-    const atap = box(W + 0.24, 0.04, D / 2 + 0.2, 0, 2.12, s * (D / 4 + 0.03), kayu, g);
-    atap.rotation.x = -s * 0.5;
-  }
-  box(W + 0.24, 0.05, 0.05, 0, 2.2, 0, kayuGelap, g);                      // bubungan
-  return g;
-}
+// gerobak kopi kayu dengan panel tertutup dan atap pelana seperti foto asli
+import { M, box, rbox, cyl, grp, canvasTex, plane, rng } from '../util.js';
+export function buatGerobak(){const g=grp();g.name='gerobak_kopi';
+ const tex=canvasTex(512,512,(c,w,h)=>{const r=rng(31);c.fillStyle='#a85f2d';c.fillRect(0,0,w,h);for(let i=0;i<1400;i++){const x=r()*w,y=r()*h;c.strokeStyle=i%3?'#6c391c':'#e6a76b';c.globalAlpha=.04+r()*.22;c.lineWidth=.5+r()*2;c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+8,y+50,x-9,y+95,x+5,y+150);c.stroke();}c.globalAlpha=1;},true);
+ const wood=M(0xffffff,.64,{map:tex}),trim=M(0x87451f,.65),ivory=M(0xe5e2da,.78),rubber=M(0x292b2b,.83),metal=M(0xb7b8b4,.45,{metalness:.65});const W=1.25,D=.65;
+ rbox(W,.78,D,.012,0,.48,0,wood,g);
+ // panel kayu berpola kotak pada badan depan
+ for(let i=0;i<5;i++)for(let j=0;j<3;j++){const x=-.49+i*.245,y=.23+j*.23;box(.20,.19,.025,x,y,D/2+.007,wood,g);box(.21,.014,.034,x,y-.102,D/2+.01,trim,g);}
+ // bingkai tiga gambar kopi tanpa menggunakan foto pihak ketiga
+ const coffee=canvasTex(384,128,(c,w,h)=>{for(let i=0;i<3;i++){c.fillStyle=['#70503b','#48717d','#73533d'][i];c.fillRect(i*128,0,128,128);c.fillStyle='#e9ddd0';c.beginPath();c.ellipse(i*128+64,68,45,35,0,0,7);c.fill();c.fillStyle='#54311e';c.beginPath();c.ellipse(i*128+64,65,31,24,0,0,7);c.fill();c.strokeStyle='#e9c8a1';c.lineWidth=4;c.beginPath();c.arc(i*128+64,65,15,0,5);c.stroke();}});
+ for(const x of [-.4,0,.4])box(.29,.26,.03,x,.52,D/2+.026,trim,g);plane(1.06,.22,coffee,0,.52,D/2+.045,0,g);
+ box(W+.10,.065,D+.12,0,.91,0,wood,g);
+ // dua bidang putih horizontal dan lis kayu; sisi belakang berupa papan kayu
+ box(W-.055,.90,.025,0,1.42,-D/2+.027,wood,g);for(const z of [-D/2+.025,D/2-.025])for(const x of [-W/2+.035,W/2-.035])box(.065,1.0,.065,x,1.42,z,trim,g);
+ for(const y of [1.18,1.67])box(W-.12,.44,.026,0,y,D/2-.024,ivory,g);
+ for(const y of [.96,1.43,1.92])box(W+.01,.055,.07,0,y,D/2,trim,g);
+ for(const x of [-W/2,W/2]){box(.035,.9,D-.08,x,1.43,0,wood,g);for(const y of [1.0,1.43,1.88])box(.045,.045,D,x,y,0,trim,g);}
+ // bingkai panel belakang, engsel dan pengunci logam
+ for(const x of [-.49,.49])box(.055,.87,.035,x,1.42,-D/2-.008,trim,g);
+ for(const y of [1.02,1.43,1.85])box(1.02,.055,.035,0,y,-D/2-.012,trim,g);
+ for(const x of [-.44,.44]){box(.05,.085,.025,x,1.04,-D/2-.043,metal,g);box(.07,.025,.025,x,1.09,-D/2-.045,metal,g);}
+ // atap pelana kayu dan roda kecil
+ for(const s of [-1,1]){const b=box(W+.24,.055,.43,0,2.04,s*.19,wood,g);b.rotation.x=-s*.42;}
+ box(W+.24,.04,.045,0,2.13,0,trim,g);
+ for(const x of [-.51,.51])for(const z of [-.25,.25]){box(.06,.09,.065,x,.10,z,metal,g);const w=cyl(.06,.06,.035,x,.06,z,rubber,g,20);w.rotation.z=Math.PI/2;}
+ return g;}

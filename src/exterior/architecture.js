@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { M, box } from '../interior/util.js';
+import { M, box, bar } from '../interior/util.js';
 // rangka putih berbentuk pelana terbuka di ujung barat kanopi, terlihat pada foto asli
 export function rapikanKanopi(root){const m=M(0xf0f0eb,.93);const group=new THREE.Group();group.name='kanopi_samping__rangka_tambahan';root.add(group);
  const make=(a,b)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A);const o=box(.32,d.length(),.32,0,0,0,m,group);o.name='kanopi_samping__rangka_pelana';o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());};
@@ -9,28 +9,10 @@ export function rapikanKanopi(root){const m=M(0xf0f0eb,.93);const group=new THRE
  if(tanahBelakang) tanahBelakang.position.y+=.045;
 }
 
-// pindahkan tiang listrik beserta alas ke tanah belakang kanopi seperti foto
+// hapus tiang listrik yang tidak diinginkan beserta alasnya
 export function rapikanTiang(root) {
-  root.updateMatrixWorld(true);
-  const pole=root.getObjectByName('tiang_listrik');
-  const base=root.getObjectByName('alas_tiang');
-  const soil=root.getObjectByName('tanah_utara_kanopi');
-  const roof=root.getObjectByName('kanopi_samping__atap_1151');
-  if(!pole || !soil || !roof)return;
-  const b=new THREE.Box3().setFromObject(soil), r=new THREE.Box3().setFromObject(roof);
-  const pb=new THREE.Box3().setFromObject(pole), c=pb.getCenter(new THREE.Vector3());
-  const bottom=base?new THREE.Box3().setFromObject(base).min.y:pb.min.y;
-  // tiang berada di belakang tepi atap, bukan di dalam bidang kanopi
-  const x=THREE.MathUtils.lerp(b.min.x,b.max.x,.56);
-  const z=Math.min(r.min.z-.60,b.max.z-.45);
-  const delta=new THREE.Vector3(x-c.x,b.max.y-bottom,z-c.z);
-  for(const o of [pole,base].filter(Boolean)) {
-    const p=o.getWorldPosition(new THREE.Vector3()).add(delta);
-    o.position.copy(o.parent.worldToLocal(p));
-  }
-  root.updateMatrixWorld(true);
+  for(const nama of ['tiang_listrik','alas_tiang'])root.getObjectByName(nama)?.removeFromParent();
 }
-
 
 // material genteng diambil langsung dari atap parkir motor
 export function samakanGenteng(root) {
@@ -126,4 +108,63 @@ export function rapikanDindingMural(root) {
   bidang(root,'dinding_samping_kiri__bidang_mural',dinding.material,-9.008,-8.91,2.56,4.45,-3.5,3.5);
   // gagang bagian dalam diganti dengan pegangan berbentuk u
   for(const n of ['gagang_1004','gagang_1006'])root.getObjectByName('dinding_samping_kiri__'+n)?.removeFromParent();
+}
+
+// petak terpisah untuk pohon di belakang kanopi; paving asli tetap terlihat di antaranya
+export function rapikanPetakPohon(root, vegetasi, skala) {
+  const rear=root.getObjectByName('tanah_utara_kanopi');
+  if(!rear)return;
+  const bounds=new THREE.Box3().setFromObject(rear);
+  const beton=M(0xbebdb2,.94),tanah=materialTanah();
+  const pohon=vegetasi.planted.filter(p=>p.x>=bounds.min.x && p.x<=bounds.max.x && p.z>=bounds.min.z && p.z<=bounds.max.z);
+  if(!pohon.length)return;
+  rear.removeFromParent();
+  for(const [i,p] of pohon.entries()) {
+    const x=p.x/skala.x,z=p.z/skala.z;
+    const x0=x-1.02,x1=x+1.02,z0=z-1.02,z1=z+1.02,t=.075;
+    const bawah=-.36,atas=-.225,permukaan=p.y;
+    const nama='petak_pohon_'+i;
+    bidang(root,nama+'_tanah',tanah,x0+t,x1-t,bawah,permukaan,z0+t,z1-t);
+    bidang(root,nama+'_barat',beton,x0,x0+t,bawah,atas,z0,z1);
+    bidang(root,nama+'_timur',beton,x1-t,x1,bawah,atas,z0,z1);
+    bidang(root,nama+'_utara',beton,x0+t,x1-t,bawah,atas,z0,z0+t);
+    bidang(root,nama+'_selatan',beton,x0+t,x1-t,bawah,atas,z1-t,z1);
+  }
+  root.updateMatrixWorld(true);
+}
+
+// pagar parkir motor dengan satu akses pada ujung timur sisi depan
+export function rapikanPagarMotor(root) {
+  const biru=M(0x173b70,.54,{metalness:.32});
+  root.traverse(o=>{if(o.isMesh && /^parkir_motor__(pagar_|tiang_pagar_)/.test(o.name))o.material=biru;});
+  const g=new THREE.Group();g.name='parkir_motor__pagar_tambahan';root.add(g);
+  const y0=-.18,y1=.75;
+  const x0=-23.76,x1=-14.99,z0=-5.32,z1=.31;
+  const bukaan=1.70; // satu akses sekitar 2.21 m setelah skala bangunan
+  function pagar(nama,ax,az,bx,bz,n) {
+    for(let i=0;i<=n;i++) {
+      const t=i/n,x=THREE.MathUtils.lerp(ax,bx,t),z=THREE.MathUtils.lerp(az,bz,t);
+      box(.065,y1-y0,.065,x,(y0+y1)/2,z,biru,g).name='parkir_motor__tiang_pagar_'+nama;
+    }
+    for(const y of [.27,.72])bar([ax,y,az],[bx,y,bz],.026,biru,g).name='parkir_motor__pagar_horizontal_'+nama;
+    for(let i=0;i<n;i++) {
+      const a=i/n,b=(i+1)/n;
+      bar([THREE.MathUtils.lerp(ax,bx,a),.27,THREE.MathUtils.lerp(az,bz,a)], [THREE.MathUtils.lerp(ax,bx,b),.72,THREE.MathUtils.lerp(az,bz,b)],.022,biru,g).name='parkir_motor__pagar_diagonal_'+nama;
+    }
+    // penghalang tidak terlihat agar mode jalan tidak menembus rangka pagar
+    const panjang=Math.hypot(bx-ax,bz-az);
+    const collider=box(panjang,.91,.055,(ax+bx)/2,.275,(az+bz)/2,new THREE.MeshBasicMaterial({visible:false}),g);
+    collider.rotation.y=-Math.atan2(bz-az,bx-ax);
+    collider.name='parkir_motor__collider_pagar_'+nama;
+    collider.castShadow=false;collider.receiveShadow=false;
+  }
+  pagar('depan',x0,z1,x1-bukaan,z1,4);
+  pagar('timur',x1,z0,x1,z1,4);
+  // pengaku diagonal pada dua sisi pagar asli, tanpa menggandakan rel horizontal
+  for(let i=0;i<5;i++) {
+    const a=THREE.MathUtils.lerp(x0,x1,i/5),b=THREE.MathUtils.lerp(x0,x1,(i+1)/5);
+    bar([a,.27,z0],[b,.70,z0],.022,biru,g).name='parkir_motor__pagar_diagonal_belakang';
+    const za=THREE.MathUtils.lerp(z0,z1,i/5),zb=THREE.MathUtils.lerp(z0,z1,(i+1)/5);
+    bar([x0,.27,za],[x0,.70,zb],.022,biru,g).name='parkir_motor__pagar_diagonal_barat';
+  }
 }

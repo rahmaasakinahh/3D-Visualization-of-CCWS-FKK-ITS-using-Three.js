@@ -14,7 +14,6 @@ import { buatBannerX } from './objects/bannerX.js';
 import { buatGerobak } from './objects/gerobak.js';
 import { buatPajanganDomba } from './objects/domba.js';
 import { buatKereta } from './objects/kereta.js';
-import { buatTangga } from './objects/tangga.js';
 import { buatCounter } from './objects/counter.js';
 import { buatLemari } from './objects/detailBangunan.js';
 
@@ -77,18 +76,20 @@ export function buatInterior() {
   // lemari putih di sisi dekat jendela depan
   taruh(buatLemari(), 6.0, 2.65, -Math.PI/2, [6.0,HALL.z1]);
 
-  // --- ruang tambahan: meja panjang, kursi kuning/hitam, sofa di dinding belakang, tangga ---
-  taruh(buatMejaPanjang(3.6, 1.2, 0.74), 4.2, -6.4);
-  // delapan kursi di meja diskusi, lima di sisi depan dan tiga di sisi belakang
-  [2.38, 3.29, 4.2, 5.11, 6.02].forEach((x, i) => {
-    taruh(buatKursiPutar([ABU, KUNING, KUNING, HITAM, ABU][i]), x, -5.45, Math.PI, [4.2, -6.4]);
+  // meja panjang sejajar dinding kanan, memanjang ke arah pintu belakang
+  // ukuran meja tetap dalam satuan dunia; jangkar mengikuti skala ruangan
+  const mejaX = 6.65, mejaZ = -6.43;
+  taruh(buatMejaPanjang(4.05, 1.25, 0.74), mejaX, mejaZ, Math.PI / 2);
+  // lima kursi di sisi lorong menghadap meja (arah +x)
+  [-1.58, -.79, 0, .79, 1.58].forEach((dz, i) => {
+    taruh(buatKursiPutar([ABU, KUNING, KUNING, HITAM, ABU][i]), mejaX - .98, mejaZ + dz, Math.PI / 2, [mejaX, mejaZ]);
   });
-  [3.0, 4.2, 5.4].forEach((x, i) => {
-    taruh(buatKursiPutar([PINK, HITAM, ABU][i]), x, -7.35, 0, [4.2, -6.4]);
+  // tiga kursi di sisi dinding kanan menghadap meja (arah -x)
+  [-1.42, 0, 1.42].forEach((dz, i) => {
+    taruh(buatKursiPutar([PINK, HITAM, ABU][i]), mejaX + .98, mejaZ + dz, -Math.PI / 2, [mejaX, mejaZ]);
   });
   // empat sofa tunggal berjajar di dinding ruang diskusi, di bawah mural
   for (const z of [-4.75, -5.45, -6.15, -6.85]) taruh(buatSofaPersegi(0.85), 2.03, z, Math.PI / 2, [EXT.x0, z]);
-  taruh(buatTangga(), 7.65, -3.85, 0, [EXT.x1, HALL.z0]);
 
   root.userData.lampu = shell.userData.lampu;
   root.traverse((o) => { if (o.isMesh) { o.castShadow = o.castShadow ?? true; o.receiveShadow = true; } });

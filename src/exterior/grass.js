@@ -30,29 +30,31 @@ export function tambahRumput(scene, ground, batasPaving, root) {
     -0.012,0.11,0.024, 0.013,0.11,0.024, 0.012,0.21,0.064
   ],3));
   geo.computeVertexNormals();
-  const width = batasPaving.max.x - batasPaving.min.x;
-  const depth = 5.5;
-  // empat strip hijau di luar batas halaman; tidak menutupi paving atau bangunan
-  const strips = [
-    [batasPaving.min.x,batasPaving.max.x,batasPaving.max.z+0.12,batasPaving.max.z+depth],
-    [batasPaving.min.x-4,batasPaving.min.x-0.12,batasPaving.min.z,batasPaving.max.z],
-    [batasPaving.max.x+0.12,batasPaving.max.x+4,batasPaving.min.z,batasPaving.max.z],
-    [batasPaving.min.x,batasPaving.max.x,batasPaving.min.z-5,batasPaving.min.z-0.12]
-  ];
-  const weights = strips.map(([x0,x1,z0,z1])=>(x1-x0)*(z1-z0));
-  const total = weights.reduce((a,b)=>a+b,0);
-  const count = Math.min(55000, Math.ceil(total * 95));
-  const grass = new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,side:THREE.DoubleSide}),count);
-  grass.name = 'rumput_sekeliling_halaman';
-  const obj = new THREE.Object3D();
-  const colors = [0x607a38,0x829747,0x536b31,0x94a459,0x6a853c].map(c=>new THREE.Color(c));
-  for (let i=0;i<count;i++) {
-    let pick=rnd()*total, j=0; while(j<weights.length-1 && pick>weights[j]) {pick-=weights[j];j++;}
-    const [x0,x1,z0,z1]=strips[j];
-    obj.position.set(x0+rnd()*(x1-x0), ground.position.y+0.008, z0+rnd()*(z1-z0));
-    obj.rotation.set(0,rnd()*Math.PI*2,0); obj.scale.set(0.65+rnd()*0.7,0.4+rnd()*0.65,1);
-    obj.updateMatrix(); grass.setMatrixAt(i,obj.matrix); grass.setColorAt(i,colors[Math.floor(rnd()*colors.length)]);
+  // rumput menyebar melingkar di sekeliling halaman, menipis secara bertahap
+  const reach=20, minX=batasPaving.min.x-reach,maxX=batasPaving.max.x+reach;
+  const minZ=batasPaving.min.z-reach,maxZ=batasPaving.max.z+reach;
+  const count=55000;
+  const grass=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95,side:THREE.DoubleSide}),count);
+  grass.name='rumput_sekeliling_halaman';
+  const obj=new THREE.Object3D();
+  const colors=[0x718641,0x81944a,0x65793c,0x91a25b,0x768c45].map(c=>new THREE.Color(c));
+  const obstacles=[];
+  root?.traverse(o=>{if(o.isMesh && /^(parkir_motor__lantai|podium|kanopi_samping__lantai|ruang_tambahan__lantai)/.test(o.name))obstacles.push(new THREE.Box3().setFromObject(o));});
+  let i=0;
+  for(let attempt=0;attempt<count*14&&i<count;attempt++) {
+    const x=minX+rnd()*(maxX-minX),z=minZ+rnd()*(maxZ-minZ);
+    const dx=Math.max(batasPaving.min.x-x,0,x-batasPaving.max.x),dz=Math.max(batasPaving.min.z-z,0,z-batasPaving.max.z);
+    const distance=Math.hypot(dx,dz);
+    if(distance<.10 || obstacles.some(b=>x>b.min.x-.05&&x<b.max.x+.05&&z>b.min.z-.05&&z<b.max.z+.05))continue;
+    const noise=.72+.16*Math.sin(x*.41+z*.23)+.12*Math.cos(z*.63-x*.19);
+    const fade=1-THREE.MathUtils.smoothstep(distance,2.5,reach);
+    if(rnd()>fade*noise)continue;
+    const tinggi=(.19+.42*rnd())*(.32+.68*fade);
+    obj.position.set(x,ground.position.y+.008,z);obj.rotation.set(0,rnd()*Math.PI*2,0);
+    obj.scale.set(.55+rnd()*.50,tinggi,.65+rnd()*.3);obj.updateMatrix();
+    grass.setMatrixAt(i,obj.matrix);grass.setColorAt(i,colors[Math.floor(rnd()*colors.length)]);i++;
   }
+  grass.count=i;
   grass.instanceMatrix.needsUpdate = true; grass.instanceColor.needsUpdate = true;
   grass.receiveShadow = true; grass.computeBoundingSphere(); scene.add(beriAngin(grass,'rumput'));
   // rumput pendek hanya di strip hijau asli di atas podium, bukan di lantai paving
@@ -71,8 +73,8 @@ export function tambahRumput(scene, ground, batasPaving, root) {
     patch.receiveShadow=true;patch.computeBoundingSphere();frontGroup.add(beriAngin(patch,'rumput'));
   }
   // rumput pendek tidak merata di dalam petak palem, menyisakan tanah di pangkal
-  const tanahPalem=root?.getObjectByName('tanah_depan_kanopi');
-  if(tanahPalem) {
+  const petak=[];root?.traverse(o=>{if(o.isMesh && (o.name==='tanah_depan_kanopi'||/^petak_pohon_\d+_tanah$/.test(o.name)))petak.push(o);});
+  for(const tanahPalem of petak) {
     const b=new THREE.Box3().setFromObject(tanahPalem),c=b.getCenter(new THREE.Vector3());
     const area=(b.max.x-b.min.x)*(b.max.z-b.min.z);
     const matrices=[],warna=[];
@@ -81,7 +83,7 @@ export function tambahRumput(scene, ground, batasPaving, root) {
       const z=b.min.z+.035+rnd()*(b.max.z-b.min.z-.07);
       const jarak=Math.hypot(x-c.x,z-c.z);
       const patchiness=.55+.26*Math.sin(x*9+z*4)+.16*Math.cos(z*11-x*3);
-      if(jarak<.32 || rnd()>patchiness)continue;
+      if(jarak<(tanahPalem.name.startsWith('petak_pohon')?.65:.32) || rnd()>patchiness*.82)continue;
       obj.position.set(x,b.max.y+.003,z);obj.rotation.set(0,rnd()*Math.PI*2,0);
       obj.scale.set(.35+rnd()*.45,.12+rnd()*.30,.55);obj.updateMatrix();
       matrices.push(obj.matrix.clone());warna.push(colors[Math.floor(rnd()*colors.length)]);

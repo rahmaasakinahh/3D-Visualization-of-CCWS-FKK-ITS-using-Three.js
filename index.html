@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CCWS ITS — Model 3D three.js</title>
+  <title>Creative Co-Working Space Science Techno Park ITS</title>
   <style>
     :root{--bg:#efede5;--card:#f8f6ef;--ink:#2c3a0f;--mut:#6b7455;--acc:#3b4a14;--chip:#ece9dc}
     *{box-sizing:border-box}
@@ -16,11 +16,10 @@
     #view{position:relative;flex:1;min-height:0}
     #c{position:absolute;inset:0;width:100%;height:100%;display:block}
     #bar-bottom{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);font-size:14px;flex-wrap:wrap}
-    #gl{margin-right:6px}
+    #full{margin-left:auto}
     .seg{display:inline-flex;border-radius:4px;overflow:hidden}
     .seg button{border:0;padding:12px 16px;background:var(--chip);color:var(--ink);cursor:pointer;font-size:15px}
     .seg button.on{background:var(--acc);color:#fff}
-    #hint{color:var(--mut);margin-right:auto}
     .btn{border:0;background:var(--chip);color:var(--ink);padding:12px 16px;cursor:pointer;font-size:15px;border-radius:3px}
     aside{padding:18px 24px;overflow:auto}
     aside h2{margin:6px 0 14px;font:400 26px Georgia,serif}
@@ -49,18 +48,14 @@
 </head>
 <body>
   <header>
-    <h1>CCWS STP ITS — Model 3D</h1>
-    <p>OPOP Training Center · Final Project Grafika Komputer · three.js</p>
+    <h1>Creative Co-Working Space Science Techno Park ITS</h1>
   </header>
   <div id="loading"><div>Memuat model CCWS…</div><div id="barwrap"><div id="bar"></div></div></div>
   <main>
     <section id="stage">
       <div id="view"><canvas id="c"></canvas></div>
       <div id="bar-bottom">
-        <span id="gl">WebGL2 aktif</span>
         <span class="seg"><button id="mOrbit" class="on">Orbit</button><button id="mWalk">Jalan (WASD)</button></span>
-        <span id="hint">Seret untuk memutar; Ctrl + gulir untuk zoom</span>
-        <button class="btn" id="reset">Atur ulang kamera</button>
         <button class="btn" id="full">Layar penuh</button>
       </div>
     </section>
@@ -71,9 +66,6 @@
         <label><input type="checkbox" id="cycle"> Siklus hari</label>
         <label><input type="checkbox" id="spin"> Putar otomatis</label>
         <label><input type="checkbox" id="shadow" checked> Bayangan</label>
-        <label><input type="checkbox" id="tex" checked> Tekstur</label>
-        <label><input type="checkbox" id="explode"> Urai hierarki</label>
-        <label><input type="checkbox" id="roof"> Buka atap</label>
       </div>
       <h2 style="margin-top:34px">Sudut kamera</h2>
       <div class="chips" id="views"></div>

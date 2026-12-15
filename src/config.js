@@ -20,8 +20,8 @@ export const PARTS = {
 // Kamera diisi dari config ini tapi posisinya dihitung dari bounding box di main.js
 export const VIEWS = [
   { id: 'awal', label: 'Awal' },
-  { id: 'kiri', label: 'Fasad, sudut kiri' },
-  { id: 'kanan', label: 'Fasad, sudut kanan' },
+  { id: 'kiri', label: 'Sudut kiri' },
+  { id: 'kanan', label: 'Sudut kanan' },
   { id: 'pintu', label: 'Pintu masuk' },
   { id: 'kanopi', label: 'Kanopi samping' },
   { id: 'parkir', label: 'Parkir motor' },
@@ -35,8 +35,7 @@ const TITIK_INTERIOR = [
   { id: 'kerja', label: 'Ruang kerja', pos: [-1.6, 1.7, -0.6], tar: [-6.4, 1.0, 3.0] },
   { id: 'kafe', label: 'Kafe & kasir', pos: [-1.0, 1.7, 2.0], tar: [-6.3, 1.1, -2.6] },
   { id: 'kereta', label: 'Kereta & domba', pos: [2.1, 1.7, 2.3], tar: [6.8, 1.3, -0.4] },
-  { id: 'diskusi', label: 'Ruang diskusi', pos: [2.3, 1.8, -4.1], tar: [5.4, 1.0, -7.2] },
-  { id: 'tangga', label: 'Tangga', pos: [4.6, 1.7, -4.2], tar: [7.6, 1.5, -6.6] },
+  { id: 'diskusi', label: 'Ruang diskusi', pos: [3.5, 1.8, -4.1], tar: [6.45, 1.0, -6.45] },
 ];
 const besarkan = ([x, y, z]) => [x * SKALA.x, y, z * SKALA.z];
 export const INTERIOR_VIEWS = TITIK_INTERIOR.map((v) => ({ ...v, pos: besarkan(v.pos), tar: besarkan(v.tar) }));

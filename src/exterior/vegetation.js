@@ -19,7 +19,8 @@ const up=new THREE.Vector3(0,1,0);
 const dummy=new THREE.Object3D();
 const palette=[0x294823,0x355b2a,0x436b30,0x557c37,0x638944,0x74964b].map(c=>new THREE.Color(c));
 function branch(a,b,r,parts){const d=b.clone().sub(a);dummy.position.copy(a).add(b).multiplyScalar(.5);dummy.quaternion.setFromUnitVectors(up,d.clone().normalize());dummy.scale.set(r,d.length(),r);dummy.updateMatrix();parts.push(dummy.matrix.clone());}
-function leaf(p,axis,size,r,parts){dummy.position.copy(p);dummy.quaternion.setFromUnitVectors(up,axis.clone().normalize());dummy.rotateY(r()*Math.PI*2);dummy.scale.set(size*(.8+r()*.35),size, size);dummy.updateMatrix();parts.push([dummy.matrix.clone(),palette[Math.floor(r()*palette.length)]]);}
+const palettePohon=[0x223c1d,0x2b4c24,0x375a29,0x466933,0x53773b,0x648346].map(c=>new THREE.Color(c));
+function leaf(p,axis,size,r,parts){dummy.position.copy(p);dummy.quaternion.setFromUnitVectors(up,axis.clone().normalize());dummy.rotateY(r()*Math.PI*2);dummy.scale.set(size*(.8+r()*.35),size, size);dummy.updateMatrix();parts.push([dummy.matrix.clone(),palettePohon[Math.floor(r()*palettePohon.length)]]);}
 function instances(name,geo,mat,parts,colors=false){const m=new THREE.InstancedMesh(geo,mat,parts.length);m.name=name;parts.forEach((v,i)=>{m.setMatrixAt(i,colors?v[0]:v);if(colors)m.setColorAt(i,v[1]);});m.castShadow=true;m.receiveShadow=true;m.computeBoundingSphere();m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;return m;}
 // tabung meruncing kontinu dengan cincin halus mengikuti kurva batang
 function kayuKontinu(paths) {
@@ -199,5 +200,12 @@ export function tambahVegetasi(root,scene,skala) {
     const batas=3.72*skala.z+.08;
     if(pb.min.z<c.z)p.scale.z=Math.min(1,Math.max(.2,(c.z-batas)/(c.z-pb.min.z)));
     potGroup.add(p);});
-  return {group:g,potGroup,colliders,trees:planted.length,planted};
+  // kompatibilitas dengan pemanggilan update dan statistik pada main.js terbaru
+  let treeTriangles=0;
+  for(const t of g.children) if(t.name==='pohon_tropis') t.traverse(o=>{
+    if(!o.isMesh || o.name==='collider_batang')return;
+    const geo=o.geometry;
+    treeTriangles+=((geo.index ? geo.index.count : geo.attributes.position.count)/3)*(o.isInstancedMesh?o.count:1);
+  });
+  return {group:g,potGroup,colliders,trees:planted.length,planted,treeTriangles,update(){}};
 }
